@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Moto Manager | 暖機・燃費・メンテ</title>
+
+  <!-- iOS Safari PWA メタタグ -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MotoLog" />
+  <meta name="theme-color" content="#0b0f17" />
+
+  <!-- インラインSVG Favicon & Apple Touch Icon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f17'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2306b6d4' stroke-width='4' stroke-dasharray='95 45' stroke-linecap='round' transform='rotate(135 32 32)'/%3E%3Cpath d='M32 32 L44 20' stroke='%23f59e0b' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%23f8fafc'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230b0f17'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%2306b6d4' stroke-width='10' stroke-dasharray='265 125' stroke-linecap='round' transform='rotate(135 90 90)'/%3E%3Cpath d='M90 90 L126 54' stroke='%23f59e0b' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='90' r='9' fill='%23f8fafc'/%3E%3Ctext x='90' y='142' text-anchor='middle' fill='%2394a3b8' font-family='sans-serif' font-weight='800' font-size='18'%3EMotoLog%3C/text%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --bg-base: #0b0f17;
+      --bg-card: #131a26;
+      --bg-elevated: #1c2536;
+      --accent-cyan: #06b6d4;
+      --accent-amber: #f59e0b;
+      --accent-emerald: #10b981;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* スマホ操作向け・大きめスライダー */
+    input[type="range"].cockpit-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: #232f45;
+      outline: none;
+      touch-action: pan-y;
+    }
+
+    input[type="range"].cockpit-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 4px solid var(--accent-cyan);
+      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].cockpit-slider:active::-webkit-slider-thumb {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].cockpit-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 4px solid var(--accent-cyan);
+      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.55);
+      cursor: pointer;
+    }
+
+    /* 暖機完了時のエメラルドグリーン演出 */
+    @keyframes goPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45), inset 0 0 24px rgba(16, 185, 129, 0.15);
+      }
+      50% {
+        box-shadow: 0 0 28px 6px rgba(16, 185, 129, 0.35), inset 0 0 36px rgba(16, 185, 129, 0.25);
+      }
+    }
+
+    .go-pulse-card {
+      animation: goPulse 2s infinite ease-in-out;
+    }
+
+    @keyframes textSoftPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .go-text-pulse {
+      animation: textSoftPulse 2s infinite ease-in-out;
+    }
+
+    /* アコーディオン矢印 */
+    details summary::-webkit-details-marker {
+      display: none;
+    }
+    details[open] .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    /* 下部ナビゲーションのセーフエリア対応 */
+    .bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+  <!-- 最上部アクセントライン（完了時にエメラルドグリーンへ） -->
+  <div id="topAccentBar" class="w-full h-1 bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-500 transition-colors duration-500 fixed top-0 left-0 z-40"></div>
+
+  <!-- 共通コンパクトヘッダー -->
+  <header class="w-full max-w-[480px] px-4 pt-3.5 pb-2.5 flex items-center justify-between sticky top-0 z-30 bg-[#0b0f17]/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="flex items-center gap-2">
+      <span id="headerDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)] transition-colors duration-500"></span>
+      <div>
+        <h1 class="text-sm font-black tracking-wider text-slate-100 leading-none">Moto Manager</h1>
+        <p id="headerOdoSub" class="text-[10px] text-slate-400 font-semibold tabular-nums mt-0.5">ODO 0 km</p>
+      </div>
+    </div>
+
+    <button id="openDataModalBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131a26] hover:bg-[#1c2536] active:scale-95 border border-slate-700/80 text-xs font-bold text-slate-200 transition">
+      <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+      </svg>
+      <span>データ管理</span>
+    </button>
+  </header>
+
+  <!-- トースト通知 -->
+  <div id="globalToast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[440px] rounded-xl bg-slate-900/95 border border-cyan-500/50 px-4 py-2.5 shadow-2xl text-xs font-bold text-cyan-100 text-center"></div>
+
+  <!-- メインコンテンツ -->
+  <main class="w-full max-w-[480px] px-3.5 pt-3 flex-1">
+
+    <!-- =========================================================
+         タブ1：暖機（デフォルト）
+         ========================================================= -->
+    <section id="tab-warmup" class="tab-panel flex flex-col gap-3">
+
+      <!-- 天気自動取得バー -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">気象データ (Open-Meteo)</span>
+            <p id="weatherMeta" class="text-xs font-semibold text-slate-200 truncate">手動設定中</p>
+          </div>
+          <button id="gpsBtn" type="button" class="shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl bg-[#1c2536] hover:bg-[#253147] active:scale-95 border border-slate-700/80 text-xs font-bold text-slate-100 transition">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2m15 0a5 5 0 11-10 0 5 5 0 0110 0z"/>
+            </svg>
+            <span>現在地から取得</span>
+          </button>
+        </div>
+
+        <!-- 地名検索＋お気に入り登録 -->
+        <form id="citySearchForm" class="flex gap-1.5">
+          <input id="citySearchInput" type="text" placeholder="地名で検索（例：坂戸市、東京）" class="flex-1 min-w-0 rounded-xl bg-[#0b0f17] border border-slate-700/90 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+          <button type="submit" class="px-3 py-2 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/35 border border-cyan-500/40 text-xs font-bold text-cyan-200 shrink-0">検索</button>
+          <button id="saveFavCityBtn" type="button" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-bold text-amber-200 shrink-0">お気に入り登録</button>
+        </form>
+
+        <!-- お気に入り地名表示（登録時のみ） -->
+        <div id="favCityBar" class="hidden flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
+          <button id="fetchFavCityBtn" type="button" class="text-xs font-bold text-cyan-300 hover:text-cyan-200 truncate flex items-center gap-1">
+            <span>★</span>
+            <span id="favCityName"></span>
+            <span class="text-[10px] font-normal text-slate-400">から取得</span>
+          </button>
+          <button id="clearFavCityBtn" type="button" class="text-[11px] text-slate-500 hover:text-rose-400 px-1.5">解除</button>
+        </div>
+
+        <!-- GPS制限時などのメッセージ -->
+        <div id="weatherAlert" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200 leading-snug"></div>
+      </div>
+
+      <!-- メインタイマーカード -->
+      <div id="timerCard" class="rounded-2xl bg-[#131a26] border border-slate-800 p-4 shadow-xl transition-all duration-500">
+        <div class="flex items-center justify-between mb-1">
+          <span id="timerStatusBadge" class="text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            READY
+          </span>
+
+          <label id="wakeLockWrap" class="flex items-center gap-1.5 cursor-pointer select-none">
+            <span class="text-[11px] text-slate-400 font-medium">画面スリープ防止</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="wakeLockToggle" class="sr-only peer" checked />
+              <div class="w-8 h-4.5 bg-slate-700 rounded-full peer peer-checked:bg-cyan-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+            </div>
+          </label>
+        </div>
+
+        <!-- デジタル数字 or GOバナー -->
+        <div class="text-center py-2">
+          <div id="goMessage" class="hidden go-text-pulse">
+            <div class="text-4xl font-black tracking-tight text-emerald-300">GO / 発進OK</div>
+            <div class="text-xs font-semibold text-emerald-200/90 mt-1">停車暖機が完了しました（00:00）</div>
+          </div>
+
+          <div id="clockDisplayWrap">
+            <div id="timerDisplay" class="text-6xl font-black tracking-tight text-white tabular-nums leading-none">
+              02:20
+            </div>
+            <div id="targetSubLabel" class="text-[11px] text-slate-400 mt-1.5 tabular-nums">
+              推奨停車アイドリング：2分20秒
+            </div>
+          </div>
+        </div>
+
+        <!-- プログレスバー -->
+        <div class="w-full h-3 bg-slate-800/90 rounded-full overflow-hidden my-3 border border-slate-700/50">
+          <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-cyan-500 to-sky-400 rounded-full transition-all duration-300"></div>
+        </div>
+
+        <!-- 走行暖機の目安 -->
+        <div id="rideWarmupBox" class="rounded-xl bg-[#0b0f17] border border-slate-800/90 px-3 py-2 mb-3 flex items-center justify-between gap-2 transition-colors duration-500">
+          <span class="text-xs text-slate-300 font-medium">走行暖機目安</span>
+          <span id="rideWarmupText" class="text-xs font-bold text-amber-300 tabular-nums">発進後 8分は5,000rpm以下で走行暖機</span>
+        </div>
+
+        <!-- タイマー動作中に条件変更された時の再適用ボタン -->
+        <button id="applyNewTimeBtn" type="button" class="hidden w-full mb-2.5 py-2 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-bold hover:bg-amber-500/25 transition">
+          新しい算出時間（<span id="applyNewTimeVal"></span>）をタイマーに反映
+        </button>
+
+        <!-- 大きめ操作ボタン -->
+        <div class="grid grid-cols-4 gap-2">
+          <button id="minus30Btn" type="button" class="py-3 rounded-xl bg-[#1c2536] hover:bg-[#253147] active:scale-95 border border-slate-700/70 text-xs font-bold text-slate-200 transition">
+            -30秒
+          </button>
+          <button id="startPauseBtn" type="button" class="col-span-2 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-base font-extrabold text-white shadow-lg shadow-cyan-950/50 transition">
+            スタート
+          </button>
+          <button id="plus30Btn" type="button" class="py-3 rounded-xl bg-[#1c2536] hover:bg-[#253147] active:scale-95 border border-slate-700/70 text-xs font-bold text-slate-200 transition">
+            +30秒
+          </button>
+        </div>
+
+        <button id="resetBtn" type="button" class="w-full mt-2 py-2.5 rounded-xl bg-[#161f2e] hover:bg-[#1e293d] active:scale-[0.99] border border-slate-700/60 text-xs font-bold text-slate-300 transition">
+          リセット
+        </button>
+      </div>
+
+      <!-- 冷え具合ワンタップ3択 -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-2">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-cold="cold" class="cold-btn py-2.5 px-1 rounded-xl text-xs font-bold transition">
+            朝イチ（冷間）
+          </button>
+          <button type="button" data-cold="warm" class="cold-btn py-2.5 px-1 rounded-xl text-xs font-bold transition">
+            数時間ぶり
+          </button>
+          <button type="button" data-cold="hot" class="cold-btn py-2.5 px-1 rounded-xl text-xs font-bold transition">
+            少し温かい
+          </button>
+        </div>
+      </div>
+
+      <!-- 気象スライダー4本 -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-4 flex flex-col gap-4">
+        <div>
+          <div class="flex items-baseline justify-between mb-2">
+            <label for="tempSlider" class="text-xs font-bold text-slate-300">気温</label>
+            <div class="text-base font-extrabold text-white tabular-nums"><span id="tempVal">10</span><span class="text-xs font-semibold text-slate-400 ml-0.5">℃</span></div>
+          </div>
+          <input id="tempSlider" type="range" min="-5" max="40" step="1" value="10" class="cockpit-slider" />
+        </div>
+
+        <div>
+          <div class="flex items-baseline justify-between mb-2">
+            <label for="windSlider" class="text-xs font-bold text-slate-300">風速</label>
+            <div class="text-base font-extrabold text-white tabular-nums"><span id="windVal">1.0</span><span class="text-xs font-semibold text-slate-400 ml-0.5">m/s</span></div>
+          </div>
+          <input id="windSlider" type="range" min="0" max="15" step="0.5" value="1" class="cockpit-slider" />
+        </div>
+
+        <div>
+          <div class="flex items-baseline justify-between mb-2">
+            <label for="humidSlider" class="text-xs font-bold text-slate-300">湿度</label>
+            <div class="text-base font-extrabold text-white tabular-nums"><span id="humidVal">60</span><span class="text-xs font-semibold text-slate-400 ml-0.5">%</span></div>
+          </div>
+          <input id="humidSlider" type="range" min="10" max="100" step="1" value="60" class="cockpit-slider" />
+        </div>
+
+        <div>
+          <div class="flex items-baseline justify-between mb-2">
+            <label for="pressSlider" class="text-xs font-bold text-slate-300">気圧</label>
+            <div class="text-base font-extrabold text-white tabular-nums"><span id="pressVal">1013</span><span class="text-xs font-semibold text-slate-400 ml-0.5">hPa</span></div>
+          </div>
+          <input id="pressSlider" type="range" min="980" max="1040" step="1" value="1013" class="cockpit-slider" />
+        </div>
+
+        <!-- コンディション診断バッジ -->
+        <div class="pt-2.5 border-t border-slate-800/80">
+          <div id="diagChips" class="flex flex-wrap gap-1.5 mb-1.5"></div>
+          <p id="diagAdvice" class="text-xs text-slate-300 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- バイク詳細設定（折りたたみ・初期閉） -->
+      <details class="rounded-2xl bg-[#131a26] border border-slate-800 overflow-hidden">
+        <summary class="flex items-center justify-between px-4 py-3.5 cursor-pointer select-none text-xs font-bold text-slate-300 hover:text-white transition">
+          <div class="flex items-center gap-2">
+            <span>バイク詳細設定</span>
+            <span id="settingsSummaryTag" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300">キャブ / 10W-40</span>
+          </div>
+          <svg class="chevron-icon w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </summary>
+
+        <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 flex flex-col gap-4">
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-400 mb-1.5">エンジン方式</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-engine="carb" class="engine-btn py-2 rounded-xl text-xs font-bold border transition">キャブ</button>
+              <button type="button" data-engine="fi" class="engine-btn py-2 rounded-xl text-xs font-bold border transition">FI</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-400 mb-1.5">オイル粘度</span>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-oil="5W-30" class="oil-btn py-2 rounded-xl text-xs font-bold border transition">5W-30</button>
+              <button type="button" data-oil="10W-30" class="oil-btn py-2 rounded-xl text-xs font-bold border transition">10W-30</button>
+              <button type="button" data-oil="10W-40" class="oil-btn py-2 rounded-xl text-xs font-bold border transition">10W-40</button>
+              <button type="button" data-oil="15W-50" class="oil-btn py-2 rounded-xl text-xs font-bold border transition">15W-50</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- =========================================================
+         タブ2：給油・燃費
+         ========================================================= -->
+    <section id="tab-fuel" class="tab-panel hidden flex flex-col gap-3">
+      <!-- サマリーカード -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-4 shadow-xl">
+        <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+          <div class="rounded-xl bg-[#0b0f17] border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 font-semibold">累計平均燃費</div>
+            <div class="text-2xl font-black text-cyan-400 tabular-nums mt-0.5">
+              <span id="fuelAvgVal">--</span><span class="text-xs font-bold text-slate-400 ml-1">km/L</span>
+            </div>
+          </div>
+          <div class="rounded-xl bg-[#0b0f17] border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 font-semibold">直近区間燃費</div>
+            <div class="text-2xl font-black text-emerald-400 tabular-nums mt-0.5">
+              <span id="fuelLastVal">--</span><span class="text-xs font-bold text-slate-400 ml-1">km/L</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl bg-[#0b0f17] border border-slate-800 px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">総走行距離</span>
+            <span id="fuelTotalDist" class="text-xs font-bold text-slate-100 tabular-nums">--</span>
+          </div>
+          <div class="rounded-xl bg-[#0b0f17] border border-slate-800 px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">総給油量</span>
+            <span id="fuelTotalLiters" class="text-xs font-bold text-slate-100 tabular-nums">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 給油追加フォーム -->
+      <form id="fuelAddForm" class="rounded-2xl bg-[#131a26] border border-slate-800 p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-slate-200 tracking-wide">給油を記録する</h2>
+          <span id="fuelPrevOdoHint" class="hidden text-[11px] font-bold text-amber-300 tabular-nums"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="fuelDate" class="block text-[11px] text-slate-400 mb-1">日付</label>
+            <input id="fuelDate" type="date" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label for="fuelOdo" class="block text-[11px] text-slate-400 mb-1">オドメーター (km)</label>
+            <input id="fuelOdo" type="number" inputmode="numeric" step="1" min="0" placeholder="例: 35500" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2.5 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label for="fuelLiters" class="block text-[11px] text-slate-400 mb-1">給油量 (L)</label>
+            <input id="fuelLiters" type="number" inputmode="decimal" step="0.01" min="0.1" placeholder="例: 9.50" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2.5 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+          <label class="flex items-center justify-between rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2.5 cursor-pointer select-none">
+            <span class="text-xs font-bold text-slate-200">満タン</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="fuelIsFull" class="sr-only peer" checked />
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-cyan-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </div>
+          </label>
+        </div>
+
+        <div>
+          <label for="fuelMemo" class="block text-[11px] text-slate-400 mb-1">メモ（任意）</label>
+          <input id="fuelMemo" type="text" placeholder="例: 高速ツーリング、添加剤投入など" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-[0.99] text-sm font-extrabold text-white shadow-lg shadow-cyan-950/50 transition">
+          給油を記録
+        </button>
+      </form>
+
+      <!-- 給油履歴 -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold text-slate-400">給油履歴（新しい順）</h2>
+          <span id="fuelCountBadge" class="text-[11px] text-slate-500 tabular-nums">0件</span>
+        </div>
+        <div id="fuelHistoryList" class="flex flex-col gap-2"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         タブ3：メンテ
+         ========================================================= -->
+    <section id="tab-maint" class="tab-panel hidden flex flex-col gap-3">
+      <!-- 現在オドメーターバナー -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-400 font-semibold">現在のオドメーター</div>
+          <div class="text-2xl font-black text-white tabular-nums leading-tight mt-0.5">
+            <span id="maintCurrentOdo">0</span><span class="text-xs font-bold text-slate-400 ml-1">km</span>
+          </div>
+        </div>
+        <button id="openOdoModalBtn" type="button" class="px-3 py-2 rounded-xl bg-[#1c2536] hover:bg-[#253147] active:scale-95 border border-slate-700 text-xs font-bold text-cyan-300 transition">
+          距離を編集
+        </button>
+      </div>
+
+      <!-- メンテナンス項目カード一覧 -->
+      <div class="flex items-center justify-between px-1 mt-1">
+        <h2 class="text-xs font-bold text-slate-400">メンテナンス状況</h2>
+      </div>
+      <div id="maintItemsList" class="flex flex-col gap-2.5"></div>
+
+      <!-- フリーメモ -->
+      <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-4 mt-1">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold text-slate-200">フリーメモ</h2>
+          <span id="freeMemoStatus" class="text-[10px] font-bold text-emerald-400">自動保存</span>
+        </div>
+        <textarea id="freeMemoInput" rows="4" placeholder="オイル銘柄、プラグ品番、次回車検日などを自由にメモ..." class="w-full rounded-xl bg-[#0b0f17] border border-slate-700/80 p-3 text-xs text-slate-200 placeholder-slate-500 leading-relaxed focus:outline-none focus:border-cyan-500 resize-y"></textarea>
+      </div>
+
+      <!-- メンテナンス履歴 -->
+      <div class="flex flex-col gap-2 mt-1">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-bold text-slate-400">メンテナンス履歴（新しい順）</h2>
+          <span id="maintHistoryCount" class="text-[11px] text-slate-500 tabular-nums">0件</span>
+        </div>
+        <div id="maintHistoryList" class="flex flex-col gap-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       下部固定3タブバー
+       ========================================================= -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-30 bg-[#0b0f17]/95 backdrop-blur-md border-t border-slate-800 flex justify-center">
+    <div class="w-full max-w-[480px] grid grid-cols-3">
+      <button type="button" data-tab="warmup" class="nav-tab-btn py-2.5 flex flex-col items-center gap-1 text-cyan-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="text-[11px] font-bold">暖機</span>
+      </button>
+      <button type="button" data-tab="fuel" class="nav-tab-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+        </svg>
+        <span class="text-[11px] font-bold">給油・燃費</span>
+      </button>
+      <button type="button" data-tab="maint" class="nav-tab-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="text-[11px] font-bold">メンテ</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- =========================================================
+       各種モーダル
+       ========================================================= -->
+
+  <!-- 1. データ管理モーダル -->
+  <div id="dataModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">データ管理</h2>
+        <button type="button" data-close-modal="dataModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <!-- 1 & 2. エクスポート -->
+      <div class="flex flex-col gap-2">
+        <span class="text-xs font-bold text-slate-300">バックアップ</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="copyJsonBtn" type="button" class="py-2.5 px-3 rounded-xl bg-cyan-600/20 border border-cyan-500/40 text-xs font-bold text-cyan-200 hover:bg-cyan-600/30">JSONをコピー</button>
+          <button id="downloadJsonBtn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs font-bold text-emerald-200 hover:bg-emerald-600/30">JSONファイルで保存</button>
+        </div>
+      </div>
+
+      <!-- 3. 貼り付けから復元 -->
+      <div class="flex flex-col gap-2 pt-3 border-t border-slate-800">
+        <span class="text-xs font-bold text-slate-300">JSONから復元（貼り付け）</span>
+        <textarea id="restoreJsonInput" rows="3" placeholder="JSONデータをここに貼り付け..." class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 p-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
+        <button id="restoreJsonBtn" type="button" class="w-full py-2.5 rounded-xl bg-[#1c2536] hover:bg-[#253147] border border-slate-700 text-xs font-bold text-white">復元を実行</button>
+      </div>
+
+      <!-- 4. ファイルから復元 -->
+      <div class="flex flex-col gap-2 pt-3 border-t border-slate-800">
+        <span class="text-xs font-bold text-slate-300">JSONファイルから復元</span>
+        <input id="restoreFileInput" type="file" accept=".json,application/json" class="block w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border file:border-slate-700 file:text-xs file:font-bold file:bg-[#1c2536] file:text-slate-200 hover:file:bg-[#253147]" />
+      </div>
+
+      <!-- 5. 全データ初期化（二重確認） -->
+      <div class="pt-3 border-t border-slate-800">
+        <button id="resetAllInitBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-bold text-rose-300 hover:bg-rose-500/20">
+          全データを初期化
+        </button>
+        <div id="resetConfirmBox" class="hidden mt-2 rounded-xl bg-rose-950/60 border border-rose-500/50 p-3 flex flex-col gap-2">
+          <p class="text-[11px] text-rose-200 font-semibold">本当にすべてのデータを空の初期状態に戻しますか？（元に戻せません）</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="cancelResetAllBtn" type="button" class="py-2 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">キャンセル</button>
+            <button id="confirmResetAllBtn" type="button" class="py-2 rounded-lg bg-rose-600 text-xs font-bold text-white">初期化する</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 地名検索結果モーダル -->
+  <div id="cityResultModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-[440px] rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white">検索結果から選択</h2>
+        <button type="button" data-close-modal="cityResultModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <div id="cityResultsList" class="max-h-60 overflow-y-auto flex flex-col gap-1.5 text-xs text-slate-300"></div>
+    </div>
+  </div>
+
+  <!-- 3. メンテ「今やった！」記録モーダル -->
+  <div id="maintRecordModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-[440px] rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="maintRecordTitle" class="text-sm font-bold text-white">実施を記録</h2>
+        <button type="button" data-close-modal="maintRecordModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <form id="maintRecordForm" class="flex flex-col gap-3">
+        <input type="hidden" id="maintRecordItemId" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">実施日</label>
+            <input id="maintRecordDate" type="date" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">オドメーター (km)</label>
+            <input id="maintRecordOdo" type="number" inputmode="numeric" min="0" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">メモ（任意）</label>
+          <input id="maintRecordMemo" type="text" placeholder="例: 銘柄・作業メモなど" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-extrabold text-white">
+          記録を保存
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. メンテ項目編集モーダル -->
+  <div id="maintEditModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-[440px] rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="maintEditTitle" class="text-sm font-bold text-white">項目設定を編集</h2>
+        <button type="button" data-close-modal="maintEditModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <form id="maintEditForm" class="flex flex-col gap-3">
+        <input type="hidden" id="editItemId" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">距離サイクル (km)</label>
+            <input id="editIntervalKm" type="number" inputmode="numeric" min="0" placeholder="空欄で無効" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">日数サイクル (日)</label>
+            <input id="editIntervalDays" type="number" inputmode="numeric" min="0" placeholder="空欄で無効" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">前回距離 (km)</label>
+            <input id="editLastKm" type="number" inputmode="numeric" min="0" placeholder="未記録" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">前回実施日</label>
+            <input id="editLastDate" type="date" class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-sm font-extrabold text-white">
+          設定を保存
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. オドメーター手動編集モーダル -->
+  <div id="odoModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-[440px] rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white">現在のオドメーターを編集</h2>
+        <button type="button" data-close-modal="odoModal" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <form id="odoForm" class="flex flex-col gap-3">
+        <input id="manualOdoInput" type="number" inputmode="numeric" min="0" required class="w-full rounded-xl bg-[#0b0f17] border border-slate-700 px-3 py-2.5 text-base font-bold text-white tabular-nums focus:outline-none focus:border-cyan-500" />
+        <button type="submit" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-sm font-extrabold text-white">更新する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. 汎用削除確認モーダル -->
+  <div id="confirmDeleteModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-[340px] rounded-2xl bg-[#131a26] border border-slate-700 p-4 shadow-2xl">
+      <h3 class="text-sm font-bold text-white mb-1.5">削除の確認</h3>
+      <p id="confirmDeleteMessage" class="text-xs text-slate-300 mb-4 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-close-modal="confirmDeleteModal" class="py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">キャンセル</button>
+        <button id="confirmDeleteExecBtn" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // ストレージキー & 初期データ（完全に空のプライバシー安全構成）
+      // =========================================================
+      const STORAGE_KEY = 'moto_manager_v1';
+      const TIMER_KEY = 'moto_manager_timer_v1';
+
+      function getEmptyData() {
+        return {
+          version: 1,
+          currentOdo: 0,
+          warmupSettings: {
+            engineType: 'carb',
+            oilViscosity: '10W-40',
+            coldState: 'cold',
+            favoriteCity: '',
+            favoriteLat: null,
+            favoriteLon: null
+          },
+          fuelLogs: [],
+          maintItems: [
+            { id: 'chain', name: 'チェーン清掃・注油', intervalKm: 500, intervalDays: null, lastKm: null, lastDate: '' },
+            { id: 'oil', name: 'エンジンオイル交換', intervalKm: 3000, intervalDays: 180, lastKm: null, lastDate: '' },
+            { id: 'filter', name: 'オイルフィルター交換', intervalKm: 6000, intervalDays: 365, lastKm: null, lastDate: '' },
+            { id: 'tire', name: 'タイヤ空気圧チェック', intervalKm: null, intervalDays: 30, lastKm: null, lastDate: '' },
+            { id: 'fluid', name: 'クーラント・ブレーキフルード', intervalKm: null, intervalDays: 730, lastKm: null, lastDate: '' },
+            { id: 'additive', name: '燃料添加剤', intervalKm: 3000, intervalDays: null, lastKm: null, lastDate: '' }
+          ],
+          maintHistory: [],
+          freeMemo: ''
+        };
+      }
+
+      let appData = getEmptyData();
+
+      // 気象スライダーの現在値（セッション状態）
+      const weatherState = {
+        temp: 10,
+        wind: 1.0,
+        humid: 60,
+        press: 1013,
+        lastCityName: '',
+        lastLat: null,
+        lastLon: null
+      };
+
+      // タイムスタンプ方式タイマー状態
+      const timer = {
+        status: 'idle', // 'idle' | 'running' | 'paused' | 'completed'
+        totalMs: 140000,
+        remainingMs: 140000,
+        endTime: null,
+        intervalId: null
+      };
+
+      let wakeLockEnabled = true;
+      let wakeLockSentinel = null;
+      let pendingDeleteAction = null;
+      let toastTimer = null;
+
+      // =========================================================
+      // ユーティリティ
+      // =========================================================
+      function clamp(val, min, max) {
+        return Math.min(Math.max(val, min), max);
+      }
+
+      function todayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function formatMMSS(ms) {
+        const sec = Math.max(0, Math.ceil(ms / 1000));
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function formatJaTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        if (m === 0) return `${s}秒`;
+        if (s === 0) return `${m}分`;
+        return `${m}分${s}秒`;
+      }
+
+      function daysBetween(dateStrA, dateStrB) {
+        if (!dateStrA || !dateStrB) return 0;
+        const a = new Date(dateStrA + 'T00:00:00');
+        const b = new Date(dateStrB + 'T00:00:00');
+        return Math.floor((b - a) / (1000 * 60 * 60 * 24));
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('globalToast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      function askDelete(message, onConfirm) {
+        document.getElementById('confirmDeleteMessage').textContent = message;
+        pendingDeleteAction = onConfirm;
+        openModal('confirmDeleteModal');
+      }
+
+      // =========================================================
+      // 永続化 (localStorage: moto_manager_v1)
+      // =========================================================
+      function validateAndNormalizeData(rawObj) {
+        if (!rawObj || typeof rawObj !== 'object') throw new Error('Invalid JSON');
+        if (!Array.isArray(rawObj.fuelLogs) || !Array.isArray(rawObj.maintItems)) {
+          throw new Error('Missing required arrays');
+        }
+        const base = getEmptyData();
+        return {
+          version: 1,
+          currentOdo: Number(rawObj.currentOdo) || 0,
+          warmupSettings: Object.assign(base.warmupSettings, rawObj.warmupSettings || {}),
+          fuelLogs: rawObj.fuelLogs.map((l) => ({
+            id: String(l.id || ('f_' + Math.random().toString(36).slice(2))),
+            date: String(l.date || ''),
+            odo: Number(l.odo) || 0,
+            liters: Number(l.liters) || 0,
+            full: Boolean(l.full),
+            memo: String(l.memo || '')
+          })),
+          maintItems: rawObj.maintItems.map((m) => ({
+            id: String(m.id || ('m_' + Math.random().toString(36).slice(2))),
+            name: String(m.name || '名称未設定'),
+            intervalKm: m.intervalKm === null || m.intervalKm === '' || m.intervalKm === undefined ? null : Number(m.intervalKm),
+            intervalDays: m.intervalDays === null || m.intervalDays === '' || m.intervalDays === undefined ? null : Number(m.intervalDays),
+            lastKm: m.lastKm === null || m.lastKm === '' || m.lastKm === undefined ? null : Number(m.lastKm),
+            lastDate: String(m.lastDate || '')
+          })),
+          maintHistory: Array.isArray(rawObj.maintHistory) ? rawObj.maintHistory.map((h) => ({
+            id: String(h.id || ('h_' + Math.random().toString(36).slice(2))),
+            itemId: String(h.itemId || ''),
+            name: String(h.name || ''),
+            date: String(h.date || ''),
+            odo: Number(h.odo) || 0,
+            memo: String(h.memo || '')
+          })) : [],
+          freeMemo: String(rawObj.freeMemo || '')
+        };
+      }
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            appData = validateAndNormalizeData(JSON.parse(raw));
+          }
+          const rawTimer = localStorage.getItem(TIMER_KEY);
+          if (rawTimer) {
+            const t = JSON.parse(rawTimer);
+            if (t && t.status) {
+              timer.status = t.status;
+              timer.totalMs = t.totalMs || 140000;
+              timer.remainingMs = t.remainingMs || 140000;
+              timer.endTime = t.endTime || null;
+            }
+          }
+        } catch (e) {
+          appData = getEmptyData();
+        }
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        } catch (e) {}
+      }
+
+      function saveTimerState() {
+        try {
+          localStorage.setItem(TIMER_KEY, JSON.stringify({
+            status: timer.status,
+            totalMs: timer.totalMs,
+            remainingMs: timer.remainingMs,
+            endTime: timer.endTime
+          }));
+        } catch (e) {}
+      }
+
+      function syncCurrentOdo(candidate) {
+        if (candidate > appData.currentOdo) {
+          appData.currentOdo = candidate;
+        }
+        updateOdoDisplays();
+      }
+
+      function updateOdoDisplays() {
+        const odo = Number(appData.currentOdo) || 0;
+        document.getElementById('headerOdoSub').textContent = `ODO ${odo.toLocaleString()} km`;
+        document.getElementById('maintCurrentOdo').textContent = odo.toLocaleString();
+      }
+
+      // =========================================================
+      // タブ切り替え
+      // =========================================================
+      const navBtns = document.querySelectorAll('.nav-tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      function switchTab(tabName) {
+        tabPanels.forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${tabName}`));
+        navBtns.forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-cyan-400', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+        if (tabName === 'fuel') renderFuelTab();
+        if (tabName === 'maint') renderMaintTab();
+      }
+
+      navBtns.forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // =========================================================
+      // タブ1：暖機ロジック & タイムスタンプタイマー（音なし）
+      // =========================================================
+      function calculateWarmup() {
+        const { temp, wind, humid, press } = weatherState;
+        const { engineType, oilViscosity, coldState } = appData.warmupSettings;
+
+        const baseSec = clamp(162 - temp * 4.2, 25, 200);
+        const windSec = temp < 20 ? Math.min(35, wind * (20 - temp) * 0.25) : 0;
+
+        let pressSec = 0;
+        if (engineType === 'carb') {
+          if (press > 1013) pressSec = Math.min(20, (press - 1013) * 0.7);
+          else if (press < 1005) pressSec = -Math.min(10, (1005 - press) * 0.4);
+        }
+
+        let oilSec = 0;
+        if (temp < 15) {
+          const oilMap = { '5W-30': 0.2, '10W-30': 0.6, '10W-40': 1.2, '15W-50': 1.8 };
+          oilSec = (15 - temp) * (oilMap[oilViscosity] || 1.2);
+        }
+
+        const isIcingRisk = engineType === 'carb' && temp >= 0 && temp <= 7 && humid >= 75;
+        const icingSec = isIcingRisk ? 10 : 0;
+
+        const rawSec = baseSec + windSec + pressSec + oilSec + icingSec;
+        const engineFactor = engineType === 'fi' ? 0.55 : 1.0;
+        const coldFactor = coldState === 'cold' ? 1.0 : coldState === 'warm' ? 0.58 : 0.28;
+
+        const maxCap = engineType === 'carb' ? 270 : 150;
+        const idleSec = clamp(Math.round((rawSec * engineFactor * coldFactor) / 5) * 5, 30, maxCap);
+
+        let rideMin = Math.round(clamp(9.5 - temp * 0.2, 3, 12));
+        if (coldState === 'warm') rideMin = Math.max(2, Math.round(rideMin * 0.6));
+        if (coldState === 'hot') rideMin = Math.max(1, Math.round(rideMin * 0.3));
+
+        const chips = [];
+        let advice = 'アイドリングが安定し水温計がわずかに動き始めたら、ゆっくり発進して走行暖機へ移行してください。';
+
+        if (engineType === 'carb' && press >= 1020) {
+          chips.push({ text: '高気圧リーン傾向', type: 'amber' });
+          advice = '高気圧で空気密度が高く混合気が薄めになりやすいです。回転が落ち着くまで待ってから発進すると安定します。';
+        }
+        if (isIcingRisk) {
+          chips.push({ text: 'アイシング注意', type: 'red' });
+          advice = '低温・高湿度でキャブ内部が凍結しやすい条件です。走行中に回転が落ちたら少し停車して熱で溶かしてください。';
+        }
+        if (temp <= 10 && (oilViscosity === '10W-40' || oilViscosity === '15W-50') && coldState === 'cold') {
+          chips.push({ text: 'オイル粘度負荷', type: 'cyan' });
+        }
+        if (engineType === 'fi') {
+          chips.push({ text: 'FI自動補正', type: 'slate' });
+          advice = 'FI車は短めの停車暖機＋最初の数分の穏やかな走行暖機が効果的です。';
+        }
+        if (chips.length === 0) {
+          chips.push({ text: '良好コンディション', type: 'emerald' });
+        }
+
+        return { idleSec, rideMin, chips, advice };
+      }
+
+      // Wake Lock API
+      async function requestWakeLock() {
+        if (!wakeLockEnabled || !('wakeLock' in navigator)) return;
+        try {
+          if (!wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+          }
+        } catch (e) {}
+      }
+
+      async function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (e) {}
+          wakeLockSentinel = null;
+        }
+      }
+
+      function syncTimerFromTimestamp() {
+        if (timer.status !== 'running' || !timer.endTime) return;
+        const left = timer.endTime - Date.now();
+        if (left <= 0) {
+          timer.status = 'completed';
+          timer.remainingMs = 0;
+          timer.endTime = null;
+          clearInterval(timer.intervalId);
+          timer.intervalId = null;
+          saveTimerState();
+          renderTimerUI();
+        } else {
+          timer.remainingMs = left;
+          renderTimerUI();
+        }
+      }
+
+      function startTimer() {
+        if (timer.status === 'completed') resetTimer();
+        timer.status = 'running';
+        timer.endTime = Date.now() + timer.remainingMs;
+        saveTimerState();
+        requestWakeLock();
+        clearInterval(timer.intervalId);
+        timer.intervalId = setInterval(syncTimerFromTimestamp, 250);
+        renderTimerUI();
+      }
+
+      function pauseTimer() {
+        syncTimerFromTimestamp();
+        if (timer.status !== 'running') return;
+        timer.status = 'paused';
+        timer.endTime = null;
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+        saveTimerState();
+        releaseWakeLock();
+        renderTimerUI();
+      }
+
+      function resetTimer() {
+        const calc = calculateWarmup();
+        timer.status = 'idle';
+        timer.totalMs = calc.idleSec * 1000;
+        timer.remainingMs = calc.idleSec * 1000;
+        timer.endTime = null;
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+        document.getElementById('applyNewTimeBtn').classList.add('hidden');
+        saveTimerState();
+        releaseWakeLock();
+        renderTimerUI();
+      }
+
+      function adjustTimerSeconds(deltaSec) {
+        if (timer.status === 'completed') return;
+        const deltaMs = deltaSec * 1000;
+        if (timer.status === 'running' && timer.endTime) {
+          const left = Math.max(5000, (timer.endTime - Date.now()) + deltaMs);
+          timer.endTime = Date.now() + left;
+          timer.remainingMs = left;
+          timer.totalMs = Math.max(timer.totalMs, left);
+        } else {
+          const left = Math.max(5000, timer.remainingMs + deltaMs);
+          timer.remainingMs = left;
+          timer.totalMs = Math.max(timer.totalMs, left);
+        }
+        saveTimerState();
+        renderTimerUI();
+      }
+
+      function renderTimerUI() {
+        const isDone = timer.status === 'completed';
+        const topBar = document.getElementById('topAccentBar');
+        const headerDot = document.getElementById('headerDot');
+        const card = document.getElementById('timerCard');
+        const rideBox = document.getElementById('rideWarmupBox');
+        const badge = document.getElementById('timerStatusBadge');
+        const bar = document.getElementById('progressBar');
+        const startBtn = document.getElementById('startPauseBtn');
+
+        topBar.className = isDone
+          ? 'w-full h-1.5 bg-emerald-400 transition-colors duration-500 fixed top-0 left-0 z-40'
+          : 'w-full h-1 bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-500 transition-colors duration-500 fixed top-0 left-0 z-40';
+
+        headerDot.className = isDone
+          ? 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)] transition-colors duration-500'
+          : 'w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)] transition-colors duration-500';
+
+        card.className = isDone
+          ? 'rounded-2xl bg-emerald-950/75 border-2 border-emerald-400 p-4 shadow-xl transition-all duration-500 go-pulse-card'
+          : 'rounded-2xl bg-[#131a26] border border-slate-800 p-4 shadow-xl transition-all duration-500';
+
+        rideBox.className = isDone
+          ? 'rounded-xl bg-emerald-900/40 border border-emerald-500/40 px-3 py-2 mb-3 flex items-center justify-between gap-2 transition-colors duration-500'
+          : 'rounded-xl bg-[#0b0f17] border border-slate-800/90 px-3 py-2 mb-3 flex items-center justify-between gap-2 transition-colors duration-500';
+
+        document.getElementById('goMessage').classList.toggle('hidden', !isDone);
+        document.getElementById('clockDisplayWrap').classList.toggle('hidden', isDone);
+
+        if (isDone) {
+          badge.textContent = 'COMPLETE';
+          badge.className = 'text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md bg-emerald-500/25 text-emerald-200 border border-emerald-400/50';
+        } else if (timer.status === 'running') {
+          badge.textContent = 'WARMING UP';
+          badge.className = 'text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        } else if (timer.status === 'paused') {
+          badge.textContent = 'PAUSED';
+          badge.className = 'text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md bg-slate-700/60 text-slate-300 border border-slate-600';
+        } else {
+          badge.textContent = 'READY';
+          badge.className = 'text-[11px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        }
+
+        document.getElementById('timerDisplay').textContent = formatMMSS(timer.remainingMs);
+        const pct = timer.totalMs > 0 ? clamp(((timer.totalMs - timer.remainingMs) / timer.totalMs) * 100, 0, 100) : 0;
+        bar.style.width = `${isDone ? 100 : pct}%`;
+        bar.className = isDone
+          ? 'h-full bg-emerald-400 rounded-full transition-all duration-300'
+          : 'h-full bg-gradient-to-r from-cyan-500 to-sky-400 rounded-full transition-all duration-300';
+
+        if (timer.status === 'running') {
+          startBtn.textContent = '一時停止';
+          startBtn.className = 'col-span-2 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 text-base font-extrabold text-white shadow-lg shadow-amber-950/50 transition';
+        } else if (timer.status === 'paused') {
+          startBtn.textContent = '再開';
+          startBtn.className = 'col-span-2 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-base font-extrabold text-white shadow-lg shadow-cyan-950/50 transition';
+        } else if (isDone) {
+          startBtn.textContent = 'もう一度';
+          startBtn.className = 'col-span-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-base font-extrabold text-white shadow-lg shadow-emerald-950/50 transition';
+        } else {
+          startBtn.textContent = 'スタート';
+          startBtn.className = 'col-span-2 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-base font-extrabold text-white shadow-lg shadow-cyan-950/50 transition';
+        }
+      }
+
+      function renderWarmupTab(fromUserInput = false) {
+        const ws = appData.warmupSettings;
+        const calc = calculateWarmup();
+
+        document.getElementById('tempVal').textContent = weatherState.temp;
+        document.getElementById('windVal').textContent = Number(weatherState.wind).toFixed(1);
+        document.getElementById('humidVal').textContent = weatherState.humid;
+        document.getElementById('pressVal').textContent = weatherState.press;
+
+        document.getElementById('tempSlider').value = weatherState.temp;
+        document.getElementById('windSlider').value = weatherState.wind;
+        document.getElementById('humidSlider').value = weatherState.humid;
+        document.getElementById('pressSlider').value = weatherState.press;
+
+        document.getElementById('targetSubLabel').textContent = `推奨停車アイドリング：${formatJaTime(calc.idleSec)}`;
+        document.getElementById('rideWarmupText').textContent = `発進後 ${calc.rideMin}分は5,000rpm以下で走行暖機`;
+
+        const chipColors = {
+          amber: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+          red: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          cyan: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+          emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+          slate: 'bg-slate-700/50 text-slate-300 border-slate-600'
+        };
+        document.getElementById('diagChips').innerHTML = calc.chips.map((c) => (
+          `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${chipColors[c.type] || chipColors.slate}">${c.text}</span>`
+        )).join('');
+        document.getElementById('diagAdvice').textContent = calc.advice;
+
+        document.querySelectorAll('.cold-btn').forEach((btn) => {
+          const active = btn.dataset.cold === ws.coldState;
+          btn.className = active
+            ? 'cold-btn py-2.5 px-1 rounded-xl text-xs font-bold transition bg-cyan-600/25 text-white border border-cyan-500/60'
+            : 'cold-btn py-2.5 px-1 rounded-xl text-xs font-bold transition bg-transparent text-slate-400 border border-transparent hover:text-slate-200';
+        });
+
+        document.querySelectorAll('.engine-btn').forEach((btn) => {
+          const active = btn.dataset.engine === ws.engineType;
+          btn.className = active
+            ? 'engine-btn py-2 rounded-xl text-xs font-bold border transition bg-cyan-600/25 text-white border-cyan-500/60'
+            : 'engine-btn py-2 rounded-xl text-xs font-bold border transition bg-[#0b0f17] text-slate-400 border-slate-800';
+        });
+
+        document.querySelectorAll('.oil-btn').forEach((btn) => {
+          const active = btn.dataset.oil === ws.oilViscosity;
+          btn.className = active
+            ? 'oil-btn py-2 rounded-xl text-xs font-bold border transition bg-cyan-600/25 text-white border-cyan-500/60'
+            : 'oil-btn py-2 rounded-xl text-xs font-bold border transition bg-[#0b0f17] text-slate-400 border-slate-800';
+        });
+
+        document.getElementById('settingsSummaryTag').textContent = `${ws.engineType === 'carb' ? 'キャブ' : 'FI'} / ${ws.oilViscosity}`;
+
+        // お気に入り地名バー
+        const favBar = document.getElementById('favCityBar');
+        if (ws.favoriteCity && ws.favoriteLat !== null && ws.favoriteLon !== null) {
+          favBar.classList.remove('hidden');
+          document.getElementById('favCityName').textContent = ws.favoriteCity;
+        } else {
+          favBar.classList.add('hidden');
+        }
+
+        if (timer.status === 'idle') {
+          timer.totalMs = calc.idleSec * 1000;
+          timer.remainingMs = calc.idleSec * 1000;
+          document.getElementById('applyNewTimeBtn').classList.add('hidden');
+        } else if (fromUserInput && timer.status !== 'completed') {
+          document.getElementById('applyNewTimeVal').textContent = formatJaTime(calc.idleSec);
+          document.getElementById('applyNewTimeBtn').classList.remove('hidden');
+        }
+
+        renderTimerUI();
+      }
+
+      // Open-Meteo 気象・地名API
+      async function fetchWeatherByCoords(lat, lon, labelName) {
+        const alertEl = document.getElementById('weatherAlert');
+        alertEl.classList.add('hidden');
+        document.getElementById('weatherMeta').textContent = `${labelName} の天気を取得中...`;
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure&wind_speed_unit=ms`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('API error');
+          const data = await res.json();
+          const cur = data.current;
+          if (!cur) throw new Error('No current data');
+
+          weatherState.temp = clamp(Math.round(cur.temperature_2m), -5, 40);
+          weatherState.wind = clamp(Math.round(cur.wind_speed_10m * 2) / 2, 0, 15);
+          weatherState.humid = clamp(Math.round(cur.relative_humidity_2m), 10, 100);
+          weatherState.press = clamp(Math.round(cur.surface_pressure), 980, 1040);
+          weatherState.lastCityName = labelName;
+          weatherState.lastLat = lat;
+          weatherState.lastLon = lon;
+
+          const now = new Date();
+          const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          document.getElementById('weatherMeta').textContent = `${labelName}（${hm} 取得）`;
+          renderWarmupTab(true);
+          showToast(`${labelName}の天気データを反映しました`);
+        } catch (e) {
+          document.getElementById('weatherMeta').textContent = '気象データの取得に失敗';
+          alertEl.textContent = '天気を取得できませんでした。通信環境を確認するかスライダーで調整してください。';
+          alertEl.classList.remove('hidden');
+        }
+      }
+
+      function fetchWeatherByGPS() {
+        const alertEl = document.getElementById('weatherAlert');
+        alertEl.classList.add('hidden');
+        if (!('geolocation' in navigator)) {
+          alertEl.textContent = 'この環境ではGPSが利用できません。地名検索をご利用ください。';
+          alertEl.classList.remove('hidden');
+          return;
+        }
+        document.getElementById('weatherMeta').textContent = '現在地(GPS)を取得中...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => fetchWeatherByCoords(pos.coords.latitude, pos.coords.longitude, '現在地'),
+          () => {
+            document.getElementById('weatherMeta').textContent = '現在地を取得できませんでした';
+            alertEl.textContent = '位置情報の取得がブロックされているか、許可されていません。地名検索を使うか、HTTPS公開後のホーム画面からご利用ください。';
+            alertEl.classList.remove('hidden');
+          },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+        );
+      }
+
+      async function searchCity(query) {
+        const q = query.trim();
+        if (!q) return;
+        const listEl = document.getElementById('cityResultsList');
+        listEl.innerHTML = '<p class="text-slate-400 text-center py-4">検索中...</p>';
+        openModal('cityResultModal');
+        try {
+          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ja&format=json`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          const results = data.results || [];
+          if (results.length === 0) {
+            listEl.innerHTML = '<p class="text-slate-400 text-center py-4">該当する地名が見つかりませんでした</p>';
+            return;
+          }
+          listEl.innerHTML = results.map((item, idx) => {
+            const sub = [item.admin1, item.country].filter(Boolean).join(' / ');
+            return `
+              <button type="button" data-cidx="${idx}" class="pick-city-btn w-full text-left bg-[#0b0f17] hover:bg-[#1c2536] border border-slate-800 rounded-xl px-3 py-2.5 transition">
+                <div class="font-bold text-slate-100">${escapeHtml(item.name)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(sub)}</div>
+              </button>
+            `;
+          }).join('');
+
+          listEl.querySelectorAll('.pick-city-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const item = results[Number(btn.dataset.cidx)];
+              closeModal('cityResultModal');
+              document.getElementById('citySearchInput').value = item.name;
+              fetchWeatherByCoords(item.latitude, item.longitude, item.name);
+            });
+          });
+        } catch (e) {
+          listEl.innerHTML = '<p class="text-rose-300 text-center py-4">検索に失敗しました。</p>';
+        }
+      }
+
+      // =========================================================
+      // タブ2：給油・燃費（満タン法・途中給油合算）
+      // =========================================================
+      function computeFuelStats() {
+        const sorted = [...appData.fuelLogs].sort((a, b) => (a.odo - b.odo) || a.date.localeCompare(b.date));
+        const rows = [];
+
+        let baselineFound = false;
+        let lastFullOdo = null;
+        let pendingLiters = 0;
+        let pendingCount = 0;
+        let prevOdo = null;
+
+        let totalDist = 0;
+        let totalLiters = 0;
+        let lastMpg = null;
+
+        sorted.forEach((rec) => {
+          const distFromPrev = prevOdo !== null ? rec.odo - prevOdo : 0;
+          let mpg = null;
+          let isCombined = false;
+          let badgeText = '';
+
+          if (!baselineFound) {
+            if (rec.full) {
+              baselineFound = true;
+              lastFullOdo = rec.odo;
+              badgeText = '満タン基準';
+            } else {
+              badgeText = '基準前の給油';
+            }
+          } else if (!rec.full) {
+            pendingLiters += Number(rec.liters);
+            pendingCount += 1;
+            badgeText = '次回満タンで合算';
+          } else {
+            const segLiters = pendingLiters + Number(rec.liters);
+            const segDist = rec.odo - lastFullOdo;
+            if (segDist > 0 && segLiters > 0) {
+              mpg = segDist / segLiters;
+              lastMpg = mpg;
+              totalDist += segDist;
+              totalLiters += segLiters;
+              if (pendingCount > 0) isCombined = true;
+            }
+            lastFullOdo = rec.odo;
+            pendingLiters = 0;
+            pendingCount = 0;
+          }
+
+          rows.push({ ...rec, distFromPrev, mpg, isCombined, badgeText });
+          prevOdo = rec.odo;
+        });
+
+        const avgMpg = totalDist > 0 && totalLiters > 0 ? totalDist / totalLiters : null;
+        const maxOdo = sorted.length > 0 ? sorted[sorted.length - 1].odo : null;
+
+        return { rows: rows.reverse(), avgMpg, lastMpg, totalDist, totalLiters, maxOdo };
+      }
+
+      function renderFuelTab() {
+        const stats = computeFuelStats();
+
+        document.getElementById('fuelAvgVal').textContent = stats.avgMpg !== null ? stats.avgMpg.toFixed(1) : '--';
+        document.getElementById('fuelLastVal').textContent = stats.lastMpg !== null ? stats.lastMpg.toFixed(1) : '--';
+        document.getElementById('fuelTotalDist').textContent = stats.totalDist > 0 ? `${stats.totalDist.toLocaleString()} km` : '--';
+        document.getElementById('fuelTotalLiters').textContent = stats.totalLiters > 0 ? `${stats.totalLiters.toFixed(2)} L` : '--';
+        document.getElementById('fuelCountBadge').textContent = `${stats.rows.length}件`;
+
+        const hintEl = document.getElementById('fuelPrevOdoHint');
+        if (stats.maxOdo !== null) {
+          hintEl.textContent = `前回オドメーター: ${stats.maxOdo.toLocaleString()} km`;
+          hintEl.classList.remove('hidden');
+        } else {
+          hintEl.classList.add('hidden');
+        }
+
+        const listEl = document.getElementById('fuelHistoryList');
+        if (stats.rows.length === 0) {
+          listEl.innerHTML = '<div class="rounded-2xl bg-[#131a26] border border-slate-800 p-6 text-center text-xs text-slate-500">まだ給油記録がありません。<br>上のフォームから記録するか、「データ管理」からJSONを復元してください。</div>';
+          return;
+        }
+
+        listEl.innerHTML = stats.rows.map((r) => {
+          const rightSide = r.mpg !== null
+            ? `<div class="text-right">
+                 <div class="text-base font-black text-emerald-400 tabular-nums">${r.mpg.toFixed(1)}<span class="text-[10px] font-semibold text-slate-400 ml-0.5">km/L</span></div>
+                 ${r.isCombined ? '<span class="inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">途中給油合算</span>' : ''}
+               </div>`
+            : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 shrink-0">${escapeHtml(r.badgeText)}</span>`;
+
+          return `
+            <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-3.5 flex flex-col gap-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="text-xs font-bold text-slate-300 tabular-nums">${escapeHtml(r.date || '日付なし')}</span>
+                    <span class="text-xs font-extrabold text-white tabular-nums">${Number(r.odo).toLocaleString()} km</span>
+                    ${r.distFromPrev > 0 ? `<span class="text-[10px] font-semibold text-cyan-400 tabular-nums">+${r.distFromPrev}km</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-400 mt-0.5 tabular-nums flex items-center flex-wrap gap-1.5">
+                    <span>給油量：<strong class="text-slate-200">${Number(r.liters).toFixed(2)} L</strong></span>
+                    ${r.memo ? `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-[10px] text-slate-300">${escapeHtml(r.memo)}</span>` : ''}
+                  </div>
+                </div>
+                ${rightSide}
+              </div>
+              <div class="flex justify-end pt-1 border-t border-slate-800/60">
+                <button type="button" data-del-fuel="${r.id}" class="del-fuel-btn text-[11px] font-semibold text-slate-500 hover:text-rose-400 px-2 py-0.5">削除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.del-fuel-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delFuel;
+            askDelete('この給油記録を削除しますか？', () => {
+              appData.fuelLogs = appData.fuelLogs.filter((x) => x.id !== id);
+              saveData();
+              renderFuelTab();
+              showToast('給油記録を削除しました');
+            });
+          });
+        });
+      }
+
+      // =========================================================
+      // タブ3：メンテ
+      // =========================================================
+      function renderMaintTab() {
+        updateOdoDisplays();
+        const curOdo = Number(appData.currentOdo) || 0;
+        const today = todayStr();
+
+        const itemsEl = document.getElementById('maintItemsList');
+        itemsEl.innerHTML = appData.maintItems.map((item) => {
+          const hasKmRecord = item.intervalKm !== null && item.lastKm !== null;
+          const hasDayRecord = item.intervalDays !== null && Boolean(item.lastDate);
+          const isUnrecorded = !hasKmRecord && !hasDayRecord;
+
+          let worstRatio = 0;
+          const remainParts = [];
+
+          if (hasKmRecord) {
+            const targetKm = Number(item.lastKm) + Number(item.intervalKm);
+            const remainKm = targetKm - curOdo;
+            worstRatio = Math.max(worstRatio, clamp((curOdo - Number(item.lastKm)) / Number(item.intervalKm), 0, 1.2));
+            remainParts.push(remainKm <= 0 ? `${Math.abs(remainKm).toLocaleString()}km 超過` : `あと ${remainKm.toLocaleString()} km`);
+          }
+
+          if (hasDayRecord) {
+            const elapsed = daysBetween(item.lastDate, today);
+            const remainDays = Number(item.intervalDays) - elapsed;
+            worstRatio = Math.max(worstRatio, clamp(elapsed / Number(item.intervalDays), 0, 1.2));
+            remainParts.push(remainDays <= 0 ? `${Math.abs(remainDays)}日 超過` : `あと ${remainDays} 日`);
+          }
+
+          let barColor = 'bg-slate-600';
+          let badgeColor = 'bg-slate-800 text-slate-400 border-slate-700';
+          if (!isUnrecorded) {
+            if (worstRatio >= 1.0) {
+              barColor = 'bg-rose-500';
+              badgeColor = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+            } else if (worstRatio >= 0.8) {
+              barColor = 'bg-amber-500';
+              badgeColor = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+            } else {
+              barColor = 'bg-emerald-500';
+              badgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+            }
+          }
+
+          const cycleText = [
+            item.intervalKm ? `${Number(item.intervalKm).toLocaleString()}km` : '',
+            item.intervalDays ? `${item.intervalDays}日` : ''
+          ].filter(Boolean).join(' / ') || 'サイクル未設定';
+
+          const lastText = isUnrecorded
+            ? `サイクル：${cycleText}`
+            : `前回：${item.lastDate || '--'} / ${item.lastKm !== null ? Number(item.lastKm).toLocaleString() + ' km' : '--'}`;
+
+          const pct = isUnrecorded ? 0 : clamp(worstRatio * 100, 4, 100);
+
+          return `
+            <div class="rounded-2xl bg-[#131a26] border border-slate-800 p-3.5 flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="text-sm font-bold text-white truncate">${escapeHtml(item.name)}</h3>
+                  <p class="text-[11px] text-slate-400 mt-0.5 tabular-nums">${escapeHtml(lastText)}</p>
+                </div>
+                <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-md border tabular-nums ${badgeColor}">
+                  ${escapeHtml(isUnrecorded ? '未記録' : remainParts.join(' / '))}
+                </span>
+              </div>
+
+              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" data-edit-item="${item.id}" class="edit-item-btn px-2.5 py-1.5 rounded-lg bg-[#0b0f17] border border-slate-700 text-[11px] font-semibold text-slate-300 hover:text-white">設定編集</button>
+                <button type="button" data-done-item="${item.id}" class="done-item-btn px-3 py-1.5 rounded-lg bg-cyan-600/25 border border-cyan-500/50 text-[11px] font-bold text-cyan-200 hover:bg-cyan-600/35">今やった！</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        itemsEl.querySelectorAll('.done-item-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = appData.maintItems.find((i) => i.id === btn.dataset.doneItem);
+            if (!item) return;
+            document.getElementById('maintRecordTitle').textContent = `${item.name} を記録`;
+            document.getElementById('maintRecordItemId').value = item.id;
+            document.getElementById('maintRecordDate').value = todayStr();
+            document.getElementById('maintRecordOdo').value = appData.currentOdo || 0;
+            document.getElementById('maintRecordMemo').value = '';
+            openModal('maintRecordModal');
+          });
+        });
+
+        itemsEl.querySelectorAll('.edit-item-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = appData.maintItems.find((i) => i.id === btn.dataset.editItem);
+            if (!item) return;
+            document.getElementById('maintEditTitle').textContent = `${item.name} の設定`;
+            document.getElementById('editItemId').value = item.id;
+            document.getElementById('editIntervalKm').value = item.intervalKm !== null ? item.intervalKm : '';
+            document.getElementById('editIntervalDays').value = item.intervalDays !== null ? item.intervalDays : '';
+            document.getElementById('editLastKm').value = item.lastKm !== null ? item.lastKm : '';
+            document.getElementById('editLastDate').value = item.lastDate || '';
+            openModal('maintEditModal');
+          });
+        });
+
+        // 履歴一覧
+        const sortedHist = [...appData.maintHistory].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.odo - a.odo));
+        document.getElementById('maintHistoryCount').textContent = `${sortedHist.length}件`;
+        const histEl = document.getElementById('maintHistoryList');
+
+        if (sortedHist.length === 0) {
+          histEl.innerHTML = '<div class="rounded-2xl bg-[#131a26] border border-slate-800 p-5 text-center text-xs text-slate-500">まだメンテナンス履歴がありません</div>';
+        } else {
+          histEl.innerHTML = sortedHist.map((h) => `
+            <div class="rounded-xl bg-[#131a26] border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-bold text-slate-400 tabular-nums">${escapeHtml(h.date || '日付なし')}</span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(h.name)}</span>
+                </div>
+                <div class="text-[11px] text-cyan-400 font-semibold tabular-nums mt-0.5">
+                  ${Number(h.odo).toLocaleString()} km
+                  ${h.memo ? `<span class="text-slate-400 font-normal ml-1.5">・${escapeHtml(h.memo)}</span>` : ''}
+                </div>
+              </div>
+              <button type="button" data-del-hist="${h.id}" class="del-hist-btn shrink-0 text-[11px] text-slate-500 hover:text-rose-400 px-2 py-1">削除</button>
+            </div>
+          `).join('');
+
+          histEl.querySelectorAll('.del-hist-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.delHist;
+              askDelete('このメンテナンス履歴を削除しますか？', () => {
+                appData.maintHistory = appData.maintHistory.filter((x) => x.id !== id);
+                saveData();
+                renderMaintTab();
+                showToast('履歴を削除しました');
+              });
+            });
+          });
+        }
+
+        document.getElementById('freeMemoInput').value = appData.freeMemo || '';
+      }
+
+      // =========================================================
+      // イベント登録
+      // =========================================================
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+      document.getElementById('confirmDeleteExecBtn').addEventListener('click', () => {
+        closeModal('confirmDeleteModal');
+        if (typeof pendingDeleteAction === 'function') pendingDeleteAction();
+        pendingDeleteAction = null;
+      });
+
+      // タイマー操作
+      document.getElementById('startPauseBtn').addEventListener('click', () => {
+        if (timer.status === 'running') pauseTimer();
+        else startTimer();
+      });
+      document.getElementById('resetBtn').addEventListener('click', resetTimer);
+      document.getElementById('minus30Btn').addEventListener('click', () => adjustTimerSeconds(-30));
+      document.getElementById('plus30Btn').addEventListener('click', () => adjustTimerSeconds(30));
+      document.getElementById('applyNewTimeBtn').addEventListener('click', resetTimer);
+
+      // Wake Lock
+      if (!('wakeLock' in navigator)) {
+        document.getElementById('wakeLockWrap').classList.add('hidden');
+      }
+      document.getElementById('wakeLockToggle').addEventListener('change', (e) => {
+        wakeLockEnabled = e.target.checked;
+        if (wakeLockEnabled && timer.status === 'running') requestWakeLock();
+        else releaseWakeLock();
+      });
+
+      // 天気・地名操作
+      document.getElementById('gpsBtn').addEventListener('click', fetchWeatherByGPS);
+      document.getElementById('citySearchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        searchCity(document.getElementById('citySearchInput').value);
+      });
+      document.getElementById('saveFavCityBtn').addEventListener('click', () => {
+        if (!weatherState.lastCityName || weatherState.lastLat === null || weatherState.lastLon === null) {
+          showToast('先に現在地または地名検索で天気を取得してください');
+          return;
+        }
+        appData.warmupSettings.favoriteCity = weatherState.lastCityName;
+        appData.warmupSettings.favoriteLat = weatherState.lastLat;
+        appData.warmupSettings.favoriteLon = weatherState.lastLon;
+        saveData();
+        renderWarmupTab(false);
+        showToast(`「${weatherState.lastCityName}」をお気に入り登録しました`);
+      });
+      document.getElementById('fetchFavCityBtn').addEventListener('click', () => {
+        const ws = appData.warmupSettings;
+        if (ws.favoriteLat !== null && ws.favoriteLon !== null) {
+          fetchWeatherByCoords(ws.favoriteLat, ws.favoriteLon, ws.favoriteCity);
+        }
+      });
+      document.getElementById('clearFavCityBtn').addEventListener('click', () => {
+        appData.warmupSettings.favoriteCity = '';
+        appData.warmupSettings.favoriteLat = null;
+        appData.warmupSettings.favoriteLon = null;
+        saveData();
+        renderWarmupTab(false);
+        showToast('お気に入り地名を解除しました');
+      });
+
+      // スライダー
+      document.getElementById('tempSlider').addEventListener('input', (e) => {
+        weatherState.temp = Number(e.target.value);
+        renderWarmupTab(true);
+      });
+      document.getElementById('windSlider').addEventListener('input', (e) => {
+        weatherState.wind = Number(e.target.value);
+        renderWarmupTab(true);
+      });
+      document.getElementById('humidSlider').addEventListener('input', (e) => {
+        weatherState.humid = Number(e.target.value);
+        renderWarmupTab(true);
+      });
+      document.getElementById('pressSlider').addEventListener('input', (e) => {
+        weatherState.press = Number(e.target.value);
+        renderWarmupTab(true);
+      });
+
+      // 冷え具合・バイク設定
+      document.querySelectorAll('.cold-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appData.warmupSettings.coldState = btn.dataset.cold;
+          saveData();
+          renderWarmupTab(true);
+        });
+      });
+      document.querySelectorAll('.engine-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appData.warmupSettings.engineType = btn.dataset.engine;
+          saveData();
+          renderWarmupTab(true);
+        });
+      });
+      document.querySelectorAll('.oil-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appData.warmupSettings.oilViscosity = btn.dataset.oil;
+          saveData();
+          renderWarmupTab(true);
+        });
+      });
+
+      // 給油記録追加
+      document.getElementById('fuelAddForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('fuelDate').value;
+        const odo = Number(document.getElementById('fuelOdo').value);
+        const liters = Number(document.getElementById('fuelLiters').value);
+        const full = document.getElementById('fuelIsFull').checked;
+        const memo = document.getElementById('fuelMemo').value.trim();
+
+        if (!date || isNaN(odo) || !liters || liters <= 0) return;
+
+        appData.fuelLogs.push({
+          id: 'f_' + Date.now(),
+          date,
+          odo,
+          liters,
+          full,
+          memo
+        });
+        syncCurrentOdo(odo);
+        saveData();
+        renderFuelTab();
+
+        document.getElementById('fuelOdo').value = '';
+        document.getElementById('fuelLiters').value = '';
+        document.getElementById('fuelMemo').value = '';
+        showToast('給油を記録しました');
+      });
+
+      // メンテ実施記録
+      document.getElementById('maintRecordForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const itemId = document.getElementById('maintRecordItemId').value;
+        const date = document.getElementById('maintRecordDate').value;
+        const odo = Number(document.getElementById('maintRecordOdo').value);
+        const memo = document.getElementById('maintRecordMemo').value.trim();
+
+        const item = appData.maintItems.find((i) => i.id === itemId);
+        if (!item) return;
+
+        item.lastDate = date;
+        item.lastKm = odo;
+
+        appData.maintHistory.unshift({
+          id: 'h_' + Date.now(),
+          itemId: item.id,
+          name: item.name,
+          date,
+          odo,
+          memo
+        });
+
+        syncCurrentOdo(odo);
+        saveData();
+        closeModal('maintRecordModal');
+        renderMaintTab();
+        showToast(`${item.name} を記録しました`);
+      });
+
+      // メンテ項目編集
+      document.getElementById('maintEditForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editItemId').value;
+        const item = appData.maintItems.find((i) => i.id === id);
+        if (!item) return;
+
+        const ik = document.getElementById('editIntervalKm').value;
+        const idays = document.getElementById('editIntervalDays').value;
+        const lk = document.getElementById('editLastKm').value;
+        const ld = document.getElementById('editLastDate').value;
+
+        item.intervalKm = ik !== '' ? Number(ik) : null;
+        item.intervalDays = idays !== '' ? Number(idays) : null;
+        item.lastKm = lk !== '' ? Number(lk) : null;
+        item.lastDate = ld || '';
+
+        saveData();
+        closeModal('maintEditModal');
+        renderMaintTab();
+        showToast('項目設定を保存しました');
+      });
+
+      // オドメーター編集
+      document.getElementById('openOdoModalBtn').addEventListener('click', () => {
+        document.getElementById('manualOdoInput').value = appData.currentOdo || 0;
+        openModal('odoModal');
+      });
+      document.getElementById('odoForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = Number(document.getElementById('manualOdoInput').value);
+        if (!isNaN(val) && val >= 0) {
+          appData.currentOdo = val;
+          saveData();
+          closeModal('odoModal');
+          renderMaintTab();
+          showToast('オドメーターを更新しました');
+        }
+      });
+
+      // フリーメモ自動保存
+      let memoTimer = null;
+      document.getElementById('freeMemoInput').addEventListener('input', (e) => {
+        document.getElementById('freeMemoStatus').textContent = '保存中...';
+        clearTimeout(memoTimer);
+        memoTimer = setTimeout(() => {
+          appData.freeMemo = e.target.value;
+          saveData();
+          document.getElementById('freeMemoStatus').textContent = '保存済み';
+        }, 300);
+      });
+
+      // データ管理モーダル
+      document.getElementById('openDataModalBtn').addEventListener('click', () => {
+        document.getElementById('resetConfirmBox').classList.add('hidden');
+        document.getElementById('restoreJsonInput').value = '';
+        document.getElementById('restoreFileInput').value = '';
+        openModal('dataModal');
+      });
+
+      function applyImportedJson(rawStr) {
+        try {
+          const parsed = JSON.parse(rawStr);
+          appData = validateAndNormalizeData(parsed);
+          saveData();
+          updateOdoDisplays();
+          renderWarmupTab(false);
+          renderFuelTab();
+          renderMaintTab();
+          closeModal('dataModal');
+          showToast('データを正常に復元しました');
+        } catch (err) {
+          showToast('JSONの形式が正しくありません');
+        }
+      }
+
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        const jsonStr = JSON.stringify(appData, null, 2);
+        const ta = document.createElement('textarea');
+        ta.value = jsonStr;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('JSONデータをコピーしました');
+        } catch (e) {
+          showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+        const jsonStr = JSON.stringify(appData, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `moto-manager-backup-${todayStr().replace(/-/g, '')}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSONファイルを保存しました');
+      });
+
+      document.getElementById('restoreJsonBtn').addEventListener('click', () => {
+        const raw = document.getElementById('restoreJsonInput').value.trim();
+        if (!raw) return;
+        applyImportedJson(raw);
+      });
+
+      document.getElementById('restoreFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => applyImportedJson(String(reader.result || ''));
+        reader.onerror = () => showToast('ファイルの読み込みに失敗しました');
+        reader.readAsText(file);
+      });
+
+      // 全データ初期化
+      document.getElementById('resetAllInitBtn').addEventListener('click', () => {
+        document.getElementById('resetConfirmBox').classList.remove('hidden');
+      });
+      document.getElementById('cancelResetAllBtn').addEventListener('click', () => {
+        document.getElementById('resetConfirmBox').classList.add('hidden');
+      });
+      document.getElementById('confirmResetAllBtn').addEventListener('click', () => {
+        appData = getEmptyData();
+        saveData();
+        resetTimer();
+        updateOdoDisplays();
+        renderWarmupTab(false);
+        renderFuelTab();
+        renderMaintTab();
+        closeModal('dataModal');
+        showToast('全データを初期化しました');
+      });
+
+      // バックグラウンド復帰時の再計算 & WakeLock再取得
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          syncTimerFromTimestamp();
+          if (timer.status === 'running' && wakeLockEnabled) requestWakeLock();
+        }
+      });
+      window.addEventListener('focus', syncTimerFromTimestamp);
+
+      // =========================================================
+      // 初期化
+      // =========================================================
+      loadStorage();
+      document.getElementById('fuelDate').value = todayStr();
+      updateOdoDisplays();
+      renderWarmupTab(false);
+      renderFuelTab();
+      renderMaintTab();
+
+      if (timer.status === 'running' && timer.endTime) {
+        syncTimerFromTimestamp();
+        if (timer.status === 'running') {
+          timer.intervalId = setInterval(syncTimerFromTimestamp, 250);
+          requestWakeLock();
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
