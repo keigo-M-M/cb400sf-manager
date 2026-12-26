@@ -3235,63 +3235,71 @@
         return Math.min(kmDays, calDays);
       }
 
-      function renderShakenCard() {
+      function buildShakenCardHtml() {
         const shakenDate = appData.shakenDate || '';
-        const subEl = document.getElementById('shakenSubText');
-        const badgeEl = document.getElementById('shakenBadge');
-        const barEl = document.getElementById('shakenBarFill');
-        const btnEl = document.getElementById('openShakenModalBtn');
+        let subText = '車検証の満了日を登録してください（2年サイクル）';
+        let stateCls = 'none';
+        let badgeText = '未設定';
+        let barPct = 0;
+        let btnText = '満了日を設定';
 
-        if (!shakenDate) {
-          subEl.textContent = '車検証の満了日を登録してください';
-          badgeEl.className = 'maint-badge none tabular';
-          badgeEl.textContent = '未設定';
-          barEl.className = 'maint-bar-fill none';
-          barEl.style.width = '0%';
-          btnEl.textContent = '満了日を設定';
-          return;
+        if (shakenDate) {
+          const remainDays = daysBetween(todayStr(), shakenDate);
+          const totalCycle = 730;
+          const elapsed = clamp(totalCycle - remainDays, 0, totalCycle);
+          const pct = clamp((elapsed / totalCycle) * 100, 4, 100);
+
+          stateCls = 'ok';
+          badgeText = `あと ${remainDays.toLocaleString()} 日`;
+          let extraNote = remainDays >= 60 ? `（約${Math.round(remainDays / 30)}か月）` : '';
+
+          if (remainDays < 0) {
+            stateCls = 'danger';
+            badgeText = `${Math.abs(remainDays)}日超過`;
+            extraNote = '・期限切れ';
+          } else if (remainDays === 0) {
+            stateCls = 'danger';
+            badgeText = '本日満了';
+          } else if (remainDays <= 30) {
+            stateCls = 'danger';
+            badgeText = `あと ${remainDays} 日（受検可）`;
+          } else if (remainDays <= 60) {
+            stateCls = 'warn';
+            badgeText = `あと ${remainDays} 日（予約目安）`;
+          }
+
+          subText = `満了日：${shakenDate}${extraNote}`;
+          barPct = remainDays <= 0 ? 100 : pct;
+          btnText = '満了日を変更';
         }
 
-        const remainDays = daysBetween(todayStr(), shakenDate);
-        const totalCycle = 730;
-        const elapsed = clamp(totalCycle - remainDays, 0, totalCycle);
-        const pct = clamp((elapsed / totalCycle) * 100, 4, 100);
-
-        let stateCls = 'ok';
-        let badgeText = `あと ${remainDays.toLocaleString()} 日`;
-        let extraNote = remainDays >= 60 ? `（約${Math.round(remainDays / 30)}か月）` : '';
-
-        if (remainDays < 0) {
-          stateCls = 'danger';
-          badgeText = `${Math.abs(remainDays)}日超過`;
-          extraNote = '・期限切れ';
-        } else if (remainDays === 0) {
-          stateCls = 'danger';
-          badgeText = '本日満了';
-        } else if (remainDays <= 30) {
-          stateCls = 'danger';
-          badgeText = `あと ${remainDays} 日（受検可）`;
-        } else if (remainDays <= 60) {
-          stateCls = 'warn';
-          badgeText = `あと ${remainDays} 日（予約目安）`;
-        }
-
-        subEl.textContent = `満了日：${shakenDate}${extraNote}`;
-        badgeEl.className = `maint-badge ${stateCls} tabular`;
-        badgeEl.textContent = badgeText;
-        barEl.className = `maint-bar-fill ${stateCls}`;
-        barEl.style.width = `${remainDays <= 0 ? 100 : pct}%`;
-        btnEl.textContent = '満了日を変更';
+        return `
+          <div class="card maint-card">
+            <div class="maint-head">
+              <div style="min-width:0;">
+                <div class="maint-name">車検</div>
+                <div class="maint-last tabular">${esc(subText)}</div>
+              </div>
+              <span class="maint-badge ${stateCls} tabular">${esc(badgeText)}</span>
+            </div>
+            <div class="maint-bar-bg">
+              <div class="maint-bar-fill ${stateCls}" style="width:${barPct}%;"></div>
+            </div>
+            <div class="maint-actions">
+              <button type="button" class="btn-sm accent edit-shaken-btn">${btnText}</button>
+            </div>
+          </div>
+        `;
       }
 
       function renderMaintTab() {
         updateOdoDisplays();
-        renderShakenCard();
 
         const curOdo = Number(appData.currentOdo) || 0;
         const today = todayStr();
 
-        const sortedItems = [...appData.maintItems].sort((a, b) => {
+        const shakenItem = { id: '__shaken__', isShaken: true, intervalKm: null, intervalDays: 730 };
+        const sortedItems = [...appData.maintItems, shakenItem].sort((a, b) => {
           const diff = getMaintCycleRank(a) - getMaintCycleRank(b);
           if (Math.abs(diff) > 0.01) return diff;
           return (a.intervalDays || Infinity) - (b.intervalDays || Infinity);
@@ -3299,6 +3307,7 @@
 
         const itemsEl = document.getElementById('maintItemsList');
         itemsEl.innerHTML = sortedItems.map((item) => {
+          if (item.isShaken) return buildShakenCardHtml();
           const hasKm = item.intervalKm !== null && item.lastKm !== null;
           const hasDay = item.intervalDays !== null && Boolean(item.lastDate);
           const unrecorded = !hasKm && !hasDay;
@@ -3569,7 +3578,8 @@
       });
 
       // 車検満了日モーダル
-      document.getElementById('openShakenModalBtn').addEventListener('click', () => {
+      document.getElementById('maintItemsList').addEventListener('click', (e) => {
+        if (!e.target.closest('.edit-shaken-btn')) return;
         document.getElementById('shakenDateInput').value = appData.shakenDate || '';
         openModal('shakenModal');
       });
