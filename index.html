@@ -102,6 +102,10 @@
       z-index: 40;
       transition: background 0.4s ease;
     }
+    .top-accent.riding {
+      height: 4px;
+      background: linear-gradient(90deg, var(--emerald), var(--cyan));
+    }
     .top-accent.done {
       height: 4px;
       background: var(--emerald);
@@ -248,6 +252,11 @@
     .timer-card {
       transition: background-color 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
     }
+    .timer-card.riding {
+      background: rgba(6, 78, 59, 0.28);
+      border: 1.5px solid rgba(16, 185, 129, 0.7);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.16);
+    }
     .timer-card.completed {
       background: rgba(6, 78, 59, 0.55);
       border: 2px solid var(--emerald);
@@ -279,6 +288,11 @@
       background: var(--amber-soft);
       border-color: rgba(245, 158, 11, 0.45);
       color: #fcd34d;
+    }
+    .status-badge.riding {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
     }
     .status-badge.paused {
       background: rgba(100, 116, 139, 0.25);
@@ -334,12 +348,28 @@
       padding: 6px 0;
     }
 
+    .ride-phase-pill {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
     .timer-digits {
       font-size: 58px;
       font-weight: 900;
       line-height: 1;
       letter-spacing: -0.02em;
       color: #fff;
+    }
+    .timer-digits.riding {
+      color: #a7f3d0;
     }
 
     .timer-sub {
@@ -357,16 +387,17 @@
       50% { opacity: 0.68; }
     }
     .go-title {
-      font-size: 36px;
+      font-size: 34px;
       font-weight: 900;
       color: #6ee7b7;
       line-height: 1.1;
+      letter-spacing: 0.03em;
     }
     .go-sub {
       font-size: 12px;
       font-weight: 700;
       color: #a7f3d0;
-      margin-top: 4px;
+      margin-top: 5px;
     }
 
     .progress-wrap {
@@ -385,6 +416,9 @@
       border-radius: 999px;
       transition: width 0.25s linear, background 0.3s ease;
     }
+    .progress-fill.riding {
+      background: linear-gradient(90deg, var(--emerald), #34d399);
+    }
     .progress-fill.completed {
       background: var(--emerald);
     }
@@ -401,6 +435,7 @@
       font-size: 12px;
       margin-bottom: 10px;
     }
+    .timer-card.riding .ride-note,
     .timer-card.completed .ride-note {
       background: rgba(6, 78, 59, 0.55);
       border-color: rgba(52, 211, 153, 0.45);
@@ -721,7 +756,7 @@
       line-height: 1.5;
     }
 
-    /* アコーディオン（プッシュ通知設定・バイク詳細設定・規定値クイック確認） */
+    /* アコーディオン */
     details.accordion {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -1001,7 +1036,7 @@
     .btn-del:hover { color: #fda4af; }
 
     /* =========================================================
-       タブ3：メンテ & 規定値クイック確認
+       タブ3：メンテ & 車検満了日 & 規定値クイック確認
        ========================================================= */
     .odo-card {
       display: flex;
@@ -1335,10 +1370,11 @@
 
         <div class="timer-center">
           <div id="goBanner" class="go-banner hidden">
-            <div class="go-title">GO / 発進OK</div>
-            <div class="go-sub">停車暖機が完了しました（00:00）</div>
+            <div class="go-title">ALL GREEN</div>
+            <div class="go-sub">VTEC READY — 走行暖機まで完了（00:00）</div>
           </div>
           <div id="clockWrap">
+            <div id="ridePhasePill" class="ride-phase-pill hidden">GO / 発進OK — 走行暖機中</div>
             <div id="timerDisplay" class="timer-digits tabular">02:20</div>
             <div id="timerTargetSub" class="timer-sub tabular">推奨停車アイドリング：2分20秒</div>
           </div>
@@ -1349,7 +1385,7 @@
         </div>
 
         <div class="ride-note">
-          <span>走行暖機目安</span>
+          <span id="rideNoteLabel">走行暖機目安</span>
           <span id="rideWarmupText" class="ride-note-val tabular">7分 (5,000rpm以下)</span>
         </div>
 
@@ -1372,37 +1408,6 @@
           <button type="button" data-cold="warm" class="seg-btn cold-btn">数時間ぶり</button>
           <button type="button" data-cold="hot" class="seg-btn cold-btn">少し温かい</button>
         </div>
-      </div>
-
-      <!-- 天気自動取得バー -->
-      <div class="card">
-        <div class="weather-head">
-          <div style="min-width:0;">
-            <div class="weather-label">WEATHER (OPEN-METEO)</div>
-            <div id="weatherMeta" class="weather-meta">手動設定中</div>
-          </div>
-          <button id="gpsBtn" type="button" class="btn-gps">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2m15 0a5 5 0 11-10 0 5 5 0 0110 0z"/>
-            </svg>
-            <span>現在地取得</span>
-          </button>
-        </div>
-
-        <form id="citySearchForm" class="city-form">
-          <input id="citySearchInput" type="text" class="input-field" placeholder="地名検索（例：坂戸市、東京）" />
-          <button type="submit" class="btn-chip">検索</button>
-          <button id="saveFavBtn" type="button" class="btn-chip amber">★登録</button>
-        </form>
-
-        <div id="favCityBar" class="fav-bar hidden">
-          <button id="fetchFavBtn" type="button" style="color:#67e8f9;font-weight:700;">
-            ★ <span id="favCityName"></span> から取得
-          </button>
-          <button id="clearFavBtn" type="button" style="color:var(--text-muted);font-size:11px;">解除</button>
-        </div>
-
-        <div id="weatherAlert" class="alert-box hidden"></div>
       </div>
 
       <!-- 気象スライダー4本（左右 − / + 微調整ボタン付き） -->
@@ -1468,7 +1473,38 @@
         </div>
       </div>
 
-      <!-- プッシュ通知設定（折りたたみ・暖機タブ内） -->
+      <!-- 天気自動取得バー（スライダーの下に配置） -->
+      <div class="card">
+        <div class="weather-head">
+          <div style="min-width:0;">
+            <div class="weather-label">WEATHER (OPEN-METEO)</div>
+            <div id="weatherMeta" class="weather-meta">手動設定中</div>
+          </div>
+          <button id="gpsBtn" type="button" class="btn-gps">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2m15 0a5 5 0 11-10 0 5 5 0 0110 0z"/>
+            </svg>
+            <span>現在地取得</span>
+          </button>
+        </div>
+
+        <form id="citySearchForm" class="city-form">
+          <input id="citySearchInput" type="text" class="input-field" placeholder="地名検索（例：坂戸市、東京）" />
+          <button type="submit" class="btn-chip">検索</button>
+          <button id="saveFavBtn" type="button" class="btn-chip amber">★登録</button>
+        </form>
+
+        <div id="favCityBar" class="fav-bar hidden">
+          <button id="fetchFavBtn" type="button" style="color:#67e8f9;font-weight:700;">
+            ★ <span id="favCityName"></span> から取得
+          </button>
+          <button id="clearFavBtn" type="button" style="color:var(--text-muted);font-size:11px;">解除</button>
+        </div>
+
+        <div id="weatherAlert" class="alert-box hidden"></div>
+      </div>
+
+      <!-- プッシュ通知設定（URL固定・合言葉のみ入力） -->
       <details id="pushAccordion" class="accordion">
         <summary>
           <span>タイマー終了プッシュ通知 <span id="pushSummaryTag" class="push-tag off">OFF</span></span>
@@ -1477,8 +1513,7 @@
           </svg>
         </summary>
         <div class="accordion-body">
-          <div id="pushStatusText" class="push-status-msg">通知サーバーを設定すると、画面ロック中でも停車・走行暖機の完了時にプッシュ通知が届きます。</div>
-
+          <div id="pushStatusText" class="push-status-msg">合言葉（APP_SECRET）を入力してオンにすると、画面ロック中でも停車・走行暖機の完了時にプッシュ通知が届きます。</div>
 
           <div>
             <label for="pushAppSecret" class="field-label">合言葉（APP_SECRET）</label>
@@ -1626,9 +1661,26 @@
         <button id="openOdoModalBtn" type="button" class="btn-sm accent">距離を更新</button>
       </div>
 
-      <!-- メンテ状況カード一覧 -->
+      <!-- 車検満了日カード -->
+      <div id="shakenCard" class="card maint-card">
+        <div class="maint-head">
+          <div style="min-width:0;">
+            <div class="maint-name">車検満了日</div>
+            <div id="shakenSubText" class="maint-last tabular">車検証の満了日を登録してください</div>
+          </div>
+          <span id="shakenBadge" class="maint-badge none tabular">未設定</span>
+        </div>
+        <div class="maint-bar-bg">
+          <div id="shakenBarFill" class="maint-bar-fill none" style="width:0%;"></div>
+        </div>
+        <div class="maint-actions">
+          <button id="openShakenModalBtn" type="button" class="btn-sm accent">満了日を設定</button>
+        </div>
+      </div>
+
+      <!-- メンテ状況カード一覧（回転が速い順） -->
       <div class="section-head">
-        <span class="section-title">メンテナンス状況</span>
+        <span class="section-title">メンテナンス状況（交換サイクルが短い順）</span>
       </div>
       <div id="maintItemsList" style="display:flex;flex-direction:column;gap:10px;"></div>
 
@@ -1644,10 +1696,10 @@
           <table class="spec-table tabular">
             <tbody>
               <tr><th>タイヤ空気圧（冷間）</th><td>前 225 kPa / 後 250 kPa</td></tr>
-              <tr><th>タイヤサイズ</th><td>前 120/60ZR17<br>後 160/60ZR17</td></tr>
+              <tr><th>タイヤサイズ</th><td>前 120/60ZR17 <br>後 160/60ZR17</td></tr>
               <tr><th>エンジンオイル規定量</th><td>オイルのみ 3.0 L <br>フィルター同時 3.2 L</td></tr>
               <tr><th>ドレンボルト締付トルク</th><td>30 N·m (3.0 kgf·m) <br>※ワッシャー M12</td></tr>
-              <tr><th>チェーンたわみ量</th><td>25〜35 mm<br>(50mm以上は走行不可）</td></tr>
+              <tr><th>チェーンたわみ量</th><td>25〜35 mm（<br>50mm以上は走行不可）</td></tr>
               <tr><th>アイドリング回転数</th><td>1,300 ± 100 rpm</td></tr>
               <tr><th>スパークプラグ</th><td>NGK CR8EH-9（×4本）</td></tr>
               <tr><th>燃料 / タンク容量</th><td>無鉛レギュラー / 18 L</td></tr>
@@ -1665,7 +1717,7 @@
           <strong style="font-size:12px;">フリーメモ</strong>
           <span id="freeMemoStatus" style="font-size:10px;font-weight:700;color:#34d399;">保存済み</span>
         </div>
-        <textarea id="freeMemoInput" class="memo-area" placeholder="次回使うオイル銘柄、車検満了日、整備メモなど..."></textarea>
+        <textarea id="freeMemoInput" class="memo-area" placeholder="次回使うオイル銘柄、整備メモなど..."></textarea>
       </div>
 
       <!-- メンテナンス履歴一覧 -->
@@ -1714,7 +1766,6 @@
         <button type="button" data-close="dataModal" class="modal-close">✕</button>
       </div>
 
-      <!-- バックアップ状態バナー -->
       <div id="backupStatusBanner" class="backup-banner"></div>
 
       <div>
@@ -1802,7 +1853,28 @@
     </div>
   </div>
 
-  <!-- 5. 削除確認モーダル -->
+  <!-- 5. 車検満了日設定モーダル -->
+  <div id="shakenModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <span class="modal-title">車検満了日を設定</span>
+        <button type="button" data-close="shakenModal" class="modal-close">✕</button>
+      </div>
+      <form id="shakenForm" style="display:flex;flex-direction:column;gap:10px;">
+        <div>
+          <label for="shakenDateInput" class="field-label">車検証の有効期間の満了する日</label>
+          <input id="shakenDateInput" type="date" required class="input-field tabular" />
+        </div>
+        <p class="push-tip">※満了日の1か月前から継続車検を受けられます（残り60日で黄色、30日で赤色警告になります）。</p>
+        <div class="opt-grid-2">
+          <button id="clearShakenBtn" type="button" class="btn-secondary" style="padding:10px;font-size:12px;">設定を解除</button>
+          <button type="submit" class="btn-primary" style="padding:10px;font-size:13px;">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. 削除確認モーダル -->
   <div id="confirmDeleteModal" class="modal-backdrop hidden" style="align-items:center;">
     <div class="modal-sheet" style="max-width:340px;">
       <div class="modal-title">削除の確認</div>
@@ -1819,7 +1891,7 @@
       'use strict';
 
       // =========================================================
-      // ストレージキー自動検出（既存データのシームレス引き継ぎ）
+      // ストレージキー & 通知サーバー固定URL
       // =========================================================
       const DEFAULT_STORAGE_KEY = 'cb400sf_manager_v1';
       const BACKUP_META_KEY = 'cb400sf_backup_meta_v1';
@@ -1853,6 +1925,7 @@
         return {
           version: 1,
           currentOdo: 0,
+          shakenDate: '',
           warmupSettings: {
             engineType: 'carb',
             oilViscosity: '10W-40',
@@ -1864,11 +1937,11 @@
           fuelLogs: [],
           maintItems: [
             { id: 'chain', name: 'チェーン清掃・注油', intervalKm: 500, intervalDays: null, lastKm: null, lastDate: '' },
-            { id: 'oil', name: 'エンジンオイル交換', intervalKm: 3000, intervalDays: 180, lastKm: null, lastDate: '' },
-            { id: 'filter', name: 'オイルフィルター交換', intervalKm: 6000, intervalDays: 365, lastKm: null, lastDate: '' },
             { id: 'tire', name: 'タイヤ空気圧チェック', intervalKm: null, intervalDays: 30, lastKm: null, lastDate: '' },
-            { id: 'fluid', name: 'クーラント・ブレーキフルード', intervalKm: null, intervalDays: 730, lastKm: null, lastDate: '' },
-            { id: 'additive', name: '燃料添加剤', intervalKm: 3000, intervalDays: null, lastKm: null, lastDate: '' }
+            { id: 'oil', name: 'エンジンオイル交換', intervalKm: 3000, intervalDays: 180, lastKm: null, lastDate: '' },
+            { id: 'additive', name: '燃料添加剤', intervalKm: 3000, intervalDays: null, lastKm: null, lastDate: '' },
+            { id: 'filter', name: 'オイルフィルター交換', intervalKm: 6000, intervalDays: 365, lastKm: null, lastDate: '' },
+            { id: 'fluid', name: 'クーラント・ブレーキフルード', intervalKm: null, intervalDays: 730, lastKm: null, lastDate: '' }
           ],
           maintHistory: [],
           freeMemo: ''
@@ -1898,10 +1971,12 @@
       };
 
       const timer = {
-        status: 'idle', // 'idle' | 'running' | 'paused' | 'completed'
+        status: 'idle', // 'idle' | 'running' | 'paused' | 'riding' | 'paused_riding' | 'completed'
         totalMs: 140000,
         remainingMs: 140000,
+        rideTotalMs: 420000,
         endTime: null,
+        rideEndTime: null,
         intervalId: null
       };
 
@@ -1957,10 +2032,6 @@
         }[c]));
       }
 
-      function normalizeServerUrl(url) {
-        return String(url || '').trim().replace(/\/+$/, '');
-      }
-
       function urlBase64ToUint8Array(base64String) {
         const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
         const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -2001,6 +2072,7 @@
         return {
           version: 1,
           currentOdo: Number(raw.currentOdo) || 0,
+          shakenDate: String(raw.shakenDate || ''),
           warmupSettings: Object.assign(base.warmupSettings, raw.warmupSettings || {}),
           fuelLogs: raw.fuelLogs.map((l) => ({
             id: String(l.id || ('f_' + Math.random().toString(36).slice(2))),
@@ -2060,8 +2132,13 @@
             if (t && t.status) {
               timer.status = t.status;
               timer.totalMs = t.totalMs || 140000;
-              timer.remainingMs = t.remainingMs || 140000;
+              timer.remainingMs = typeof t.remainingMs === 'number' ? t.remainingMs : 140000;
+              timer.rideTotalMs = t.rideTotalMs || 420000;
               timer.endTime = t.endTime || null;
+              timer.rideEndTime = t.rideEndTime || null;
+              if (t.pushScheduledAt && t.pushScheduledAt > Date.now()) pushScheduledAt = t.pushScheduledAt;
+              if (t.pushRideScheduledAt && t.pushRideScheduledAt > Date.now()) pushRideScheduledAt = t.pushRideScheduledAt;
+              if (pushScheduledAt || pushRideScheduledAt) pushTimerState = 'scheduled';
             }
           }
         } catch (e) {
@@ -2127,7 +2204,11 @@
             status: timer.status,
             totalMs: timer.totalMs,
             remainingMs: timer.remainingMs,
-            endTime: timer.endTime
+            rideTotalMs: timer.rideTotalMs,
+            endTime: timer.endTime,
+            rideEndTime: timer.rideEndTime,
+            pushScheduledAt,
+            pushRideScheduledAt
           }));
         } catch (e) {}
       }
@@ -2177,12 +2258,23 @@
             banner.className = 'push-timer-banner tabular';
             banner.textContent = '🔔 停車・走行暖機の完了時に通知を送信します';
           }
-        } else if (timer.status === 'completed' && hasPendingRide) {
-          banner.className = 'push-timer-banner tabular';
-          banner.textContent = `🏍 走行暖機完了通知を予約中（${formatHHMMSS(pushRideScheduledAt)} 予定）`;
-        } else if (timer.status === 'paused') {
+        } else if (timer.status === 'riding') {
+          if (pushTimerState === 'scheduling') {
+            banner.className = 'push-timer-banner pending tabular';
+            banner.textContent = '🔔 走行暖機完了の通知を予約中...';
+          } else if (hasPendingRide) {
+            banner.className = 'push-timer-banner tabular';
+            banner.textContent = `🏍 走行暖機完了通知を予約中（${formatHHMMSS(pushRideScheduledAt)} 予定）`;
+          } else if (pushTimerState === 'failed') {
+            banner.className = 'push-timer-banner warn tabular';
+            banner.textContent = '⚠ 通知予約に失敗（画面タイマーのみ動作中）';
+          } else {
+            banner.className = 'push-timer-banner tabular';
+            banner.textContent = '🏍 走行暖機カウントダウン中（完了時に通知します）';
+          }
+        } else if (timer.status === 'paused' || timer.status === 'paused_riding') {
           banner.className = 'push-timer-banner pending tabular';
-          banner.textContent = '🔔 一時停止中（再開時に停車・走行通知を再予約します）';
+          banner.textContent = '🔔 一時停止中（再開時に完了通知を再予約します）';
         } else {
           banner.className = 'push-timer-banner tabular';
           banner.textContent = '🔔 通知ON：停車完了＋走行暖機完了の2段階で通知します';
@@ -2239,11 +2331,6 @@
         const serverUrl = PUSH_SERVER_URL;
         const appSecret = document.getElementById('pushAppSecret').value.trim();
 
-        if (!serverUrl || !/^https?:\/\//.test(serverUrl)) {
-          setPushStatusMessage('通知サーバーURL（https://〜）を入力してください。', 'err');
-          showToast('通知サーバーURLを入力してください');
-          return;
-        }
         if (!appSecret) {
           setPushStatusMessage('合言葉（APP_SECRET）を入力してください。', 'err');
           showToast('合言葉（APP_SECRET）を入力してください');
@@ -2287,7 +2374,7 @@
             return;
           }
           if (!keyRes.ok) {
-            setPushStatusMessage(`サーバー接続エラー（HTTP ${keyRes.status}）。URLを確認してください。`, 'err');
+            setPushStatusMessage(`サーバー接続エラー（HTTP ${keyRes.status}）。`, 'err');
             return;
           }
 
@@ -2370,7 +2457,7 @@
         }
       }
 
-      async function schedulePushForTimer(fireAtMs) {
+      async function schedulePushForTimer(idleFireAtMs, rideFireAtMs) {
         if (!pushConfig.enabled || !pushConfig.serverUrl || !pushConfig.appSecret) return;
         try {
           if (!currentPushSub && swRegistration && swRegistration.pushManager) {
@@ -2378,9 +2465,23 @@
           }
           if (!currentPushSub) return;
 
-          const calc = calculateWarmup();
-          const rideMin = Math.max(1, Number(calc.rideMin) || 5);
-          const rideFireAtMs = fireAtMs + rideMin * 60 * 1000;
+          const rideMin = Math.max(1, Math.round((timer.rideTotalMs || 300000) / 60000));
+          const notifications = [];
+          if (idleFireAtMs) {
+            notifications.push({
+              fireAt: idleFireAtMs,
+              title: 'IGNITION READY — 発進OK',
+              body: `${rideMin}分間｜回転数リミット：5,000 rpm`
+            });
+          }
+          if (rideFireAtMs) {
+            notifications.push({
+              fireAt: rideFireAtMs,
+              title: 'ALL GREEN — VTEC READY',
+              body: `走行暖機 ${rideMin}分間完了｜回転数リミット解除`
+            });
+          }
+          if (notifications.length === 0) return;
 
           pushTimerState = 'scheduling';
           renderPushTimerBanner();
@@ -2394,29 +2495,19 @@
             body: JSON.stringify({
               subscription: currentPushSub.toJSON(),
               url: window.location.href,
-              notifications: [
-                {
-                  fireAt: fireAtMs,
-                  title: '停車暖機完了',
-                  body: `${rideMin}分間｜回転数リミット：5,000 rpm`
-                },
-                {
-                  fireAt: rideFireAtMs,
-                  title: '走行暖機完了',
-                  body: `${rideMin}分間完了｜回転数リミット解除`
-                }
-              ]
+              notifications
             })
           });
 
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          if (timer.status === 'running') {
+          if (timer.status === 'running' || timer.status === 'riding') {
             pushTimerState = 'scheduled';
-            pushScheduledAt = fireAtMs;
-            pushRideScheduledAt = rideFireAtMs;
+            pushScheduledAt = idleFireAtMs || null;
+            pushRideScheduledAt = rideFireAtMs || null;
+            saveTimerState();
           }
         } catch (e) {
-          if (timer.status === 'running') {
+          if (timer.status === 'running' || timer.status === 'riding') {
             pushTimerState = 'failed';
             pushScheduledAt = null;
             pushRideScheduledAt = null;
@@ -2434,6 +2525,7 @@
         pushTimerState = 'idle';
         pushScheduledAt = null;
         pushRideScheduledAt = null;
+        saveTimerState();
         renderPushTimerBanner();
 
         if (!shouldCancel || !pushConfig.serverUrl || !pushConfig.appSecret) return;
@@ -2460,7 +2552,7 @@
       navBtns.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
       // =========================================================
-      // タブ1：暖機算出 & タイムスタンプタイマー
+      // タブ1：暖機算出 & 2段階タイムスタンプタイマー（停車→走行自動切替）
       // =========================================================
       function calculateWarmup() {
         const { temp, wind, humid, press } = weather;
@@ -2538,41 +2630,107 @@
       }
 
       function syncTimerFromTimestamp() {
-        if (timer.status !== 'running' || !timer.endTime) return;
-        const left = timer.endTime - Date.now();
-        if (left <= 0) {
-          timer.status = 'completed';
-          timer.remainingMs = 0;
-          timer.endTime = null;
-          pushTimerState = 'idle';
-          pushScheduledAt = null;
-          clearInterval(timer.intervalId);
-          timer.intervalId = null;
-          saveTimerState();
-          renderTimerUI();
-        } else {
-          timer.remainingMs = left;
-          renderTimerUI();
+        const now = Date.now();
+
+        if (timer.status === 'running' && timer.endTime) {
+          const left = timer.endTime - now;
+          if (left <= 0) {
+            pushScheduledAt = null;
+            if (timer.rideEndTime && timer.rideEndTime > now) {
+              timer.status = 'riding';
+              timer.endTime = null;
+              timer.remainingMs = timer.rideEndTime - now;
+              document.getElementById('applyNewTimeBtn').classList.add('hidden');
+              saveTimerState();
+              renderTimerUI();
+            } else {
+              timer.status = 'completed';
+              timer.remainingMs = 0;
+              timer.endTime = null;
+              timer.rideEndTime = null;
+              pushTimerState = 'idle';
+              pushRideScheduledAt = null;
+              clearInterval(timer.intervalId);
+              timer.intervalId = null;
+              saveTimerState();
+              releaseWakeLock();
+              renderTimerUI();
+            }
+          } else {
+            timer.remainingMs = left;
+            renderTimerUI();
+          }
+          return;
+        }
+
+        if (timer.status === 'riding' && timer.rideEndTime) {
+          const rideLeft = timer.rideEndTime - now;
+          if (rideLeft <= 0) {
+            timer.status = 'completed';
+            timer.remainingMs = 0;
+            timer.endTime = null;
+            timer.rideEndTime = null;
+            pushTimerState = 'idle';
+            pushScheduledAt = null;
+            pushRideScheduledAt = null;
+            clearInterval(timer.intervalId);
+            timer.intervalId = null;
+            saveTimerState();
+            releaseWakeLock();
+            renderTimerUI();
+          } else {
+            timer.remainingMs = rideLeft;
+            renderTimerUI();
+          }
         }
       }
 
       function startTimer() {
         if (timer.status === 'completed') resetTimer();
+
+        if (timer.status === 'paused_riding') {
+          timer.status = 'riding';
+          timer.endTime = null;
+          timer.rideEndTime = Date.now() + timer.remainingMs;
+          saveTimerState();
+          requestWakeLock();
+          clearInterval(timer.intervalId);
+          timer.intervalId = setInterval(syncTimerFromTimestamp, 250);
+          renderTimerUI();
+          schedulePushForTimer(null, timer.rideEndTime);
+          return;
+        }
+
+        if (timer.status === 'idle') {
+          const calc = calculateWarmup();
+          timer.totalMs = calc.idleSec * 1000;
+          timer.remainingMs = timer.totalMs;
+          timer.rideTotalMs = Math.max(1, Number(calc.rideMin) || 5) * 60 * 1000;
+        }
+
         timer.status = 'running';
         timer.endTime = Date.now() + timer.remainingMs;
+        timer.rideEndTime = timer.endTime + timer.rideTotalMs;
         saveTimerState();
         requestWakeLock();
         clearInterval(timer.intervalId);
         timer.intervalId = setInterval(syncTimerFromTimestamp, 250);
         renderTimerUI();
-        schedulePushForTimer(timer.endTime);
+        schedulePushForTimer(timer.endTime, timer.rideEndTime);
       }
 
       function pauseTimer() {
         syncTimerFromTimestamp();
-        if (timer.status !== 'running') return;
-        timer.status = 'paused';
-        timer.endTime = null;
+        if (timer.status === 'running') {
+          timer.status = 'paused';
+          timer.endTime = null;
+          timer.rideEndTime = null;
+        } else if (timer.status === 'riding') {
+          timer.status = 'paused_riding';
+          timer.rideEndTime = null;
+        } else {
+          return;
+        }
         clearInterval(timer.intervalId);
         timer.intervalId = null;
         saveTimerState();
@@ -2586,7 +2744,9 @@
         timer.status = 'idle';
         timer.totalMs = calc.idleSec * 1000;
         timer.remainingMs = calc.idleSec * 1000;
+        timer.rideTotalMs = Math.max(1, Number(calc.rideMin) || 5) * 60 * 1000;
         timer.endTime = null;
+        timer.rideEndTime = null;
         clearInterval(timer.intervalId);
         timer.intervalId = null;
         document.getElementById('applyNewTimeBtn').classList.add('hidden');
@@ -2597,26 +2757,69 @@
       }
 
       function renderTimerUI() {
+        const calc = calculateWarmup();
         const isDone = timer.status === 'completed';
-        document.getElementById('topAccent').classList.toggle('done', isDone);
-        document.getElementById('brandDot').classList.toggle('done', isDone);
-        document.getElementById('timerCard').classList.toggle('completed', isDone);
+        const isRidingPhase = timer.status === 'riding' || timer.status === 'paused_riding';
+        const isActiveRunning = timer.status === 'running' || timer.status === 'riding';
+
+        const topAccent = document.getElementById('topAccent');
+        topAccent.classList.toggle('done', isDone);
+        topAccent.classList.toggle('riding', isRidingPhase);
+
+        document.getElementById('brandDot').classList.toggle('done', isDone || isRidingPhase);
+
+        const card = document.getElementById('timerCard');
+        card.classList.toggle('completed', isDone);
+        card.classList.toggle('riding', isRidingPhase);
+
         document.getElementById('goBanner').classList.toggle('hidden', !isDone);
         document.getElementById('clockWrap').classList.toggle('hidden', isDone);
+        document.getElementById('ridePhasePill').classList.toggle('hidden', !isRidingPhase);
 
         const badge = document.getElementById('timerStatusBadge');
-        badge.className = 'status-badge' + (isDone ? ' completed' : timer.status === 'running' ? ' running' : timer.status === 'paused' ? ' paused' : '');
-        badge.textContent = isDone ? 'COMPLETE' : timer.status === 'running' ? 'WARMING UP' : timer.status === 'paused' ? 'PAUSED' : 'READY';
+        if (isDone) {
+          badge.className = 'status-badge completed';
+          badge.textContent = 'COMPLETE';
+        } else if (timer.status === 'riding') {
+          badge.className = 'status-badge riding';
+          badge.textContent = 'RIDING WARM-UP';
+        } else if (timer.status === 'running') {
+          badge.className = 'status-badge running';
+          badge.textContent = 'WARMING UP';
+        } else if (timer.status === 'paused' || timer.status === 'paused_riding') {
+          badge.className = 'status-badge paused';
+          badge.textContent = 'PAUSED';
+        } else {
+          badge.className = 'status-badge';
+          badge.textContent = 'READY';
+        }
 
-        document.getElementById('timerDisplay').textContent = formatMMSS(timer.remainingMs);
-        const pct = timer.totalMs > 0 ? clamp(((timer.totalMs - timer.remainingMs) / timer.totalMs) * 100, 0, 100) : 0;
+        const displayEl = document.getElementById('timerDisplay');
+        displayEl.textContent = formatMMSS(timer.remainingMs);
+        displayEl.classList.toggle('riding', isRidingPhase);
+
+        const subEl = document.getElementById('timerTargetSub');
+        const rideMinDisp = Math.max(1, Math.round((timer.rideTotalMs || calc.rideMin * 60000) / 60000));
+        if (isRidingPhase) {
+          subEl.textContent = `走行暖機カウントダウン中（目安 ${rideMinDisp}分・5,000rpm以下）`;
+          document.getElementById('rideNoteLabel').textContent = '走行暖機ガイド';
+          document.getElementById('rideWarmupText').textContent = '5,000rpm以下で油温上昇中';
+        } else {
+          subEl.textContent = `推奨停車アイドリング：${formatJaTime(calc.idleSec)}`;
+          document.getElementById('rideNoteLabel').textContent = '走行暖機目安';
+          document.getElementById('rideWarmupText').textContent = `${calc.rideMin}分 (5,000rpm以下)`;
+        }
+
+        const denom = isRidingPhase ? timer.rideTotalMs : timer.totalMs;
+        const pct = denom > 0 ? clamp(((denom - timer.remainingMs) / denom) * 100, 0, 100) : 0;
         const fill = document.getElementById('progressFill');
         fill.style.width = `${isDone ? 100 : pct}%`;
         fill.classList.toggle('completed', isDone);
+        fill.classList.toggle('riding', isRidingPhase);
 
         const btn = document.getElementById('startPauseBtn');
-        btn.className = 'btn-primary' + (timer.status === 'running' ? ' pause' : isDone ? ' done' : '');
-        btn.textContent = timer.status === 'running' ? '一時停止' : timer.status === 'paused' ? '再開' : isDone ? 'もう一度' : 'スタート';
+        btn.className = 'btn-primary' + (isActiveRunning ? ' pause' : isDone ? ' done' : '');
+        btn.textContent = isActiveRunning ? '一時停止' : (timer.status === 'paused' || timer.status === 'paused_riding') ? '再開' : isDone ? 'もう一度' : 'スタート';
 
         renderPushTimerBanner();
       }
@@ -2634,9 +2837,6 @@
         document.getElementById('windSlider').value = weather.wind;
         document.getElementById('humidSlider').value = weather.humid;
         document.getElementById('pressSlider').value = weather.press;
-
-        document.getElementById('timerTargetSub').textContent = `推奨停車アイドリング：${formatJaTime(calc.idleSec)}`;
-        document.getElementById('rideWarmupText').textContent = `${calc.rideMin}分 (5,000rpm以下)`;
 
         document.getElementById('diagChips').innerHTML = calc.chips
           .map((c) => `<span class="diag-chip ${c.cls}">${c.text}</span>`).join('');
@@ -2658,8 +2858,9 @@
         if (timer.status === 'idle') {
           timer.totalMs = calc.idleSec * 1000;
           timer.remainingMs = calc.idleSec * 1000;
+          timer.rideTotalMs = Math.max(1, Number(calc.rideMin) || 5) * 60 * 1000;
           document.getElementById('applyNewTimeBtn').classList.add('hidden');
-        } else if (fromInput && timer.status !== 'completed') {
+        } else if (fromInput && (timer.status === 'running' || timer.status === 'paused')) {
           document.getElementById('applyNewTimeVal').textContent = formatJaTime(calc.idleSec);
           document.getElementById('applyNewTimeBtn').classList.remove('hidden');
         }
@@ -2712,7 +2913,7 @@
         btn.addEventListener('pointercancel', stopHold);
       });
 
-      // Open-Meteo 天気取得（起動時自動GPS＋お気に入りフォールバック対応）
+      // Open-Meteo 天気取得
       async function fetchWeatherByCoords(lat, lon, label, options = {}) {
         const { isAuto = false } = options;
         const alertEl = document.getElementById('weatherAlert');
@@ -3026,15 +3227,78 @@
       }
 
       // =========================================================
-      // タブ3：メンテ
+      // タブ3：メンテ（車検満了日 ＋ 回転が速い順に自動ソート）
       // =========================================================
+      function getMaintCycleRank(item) {
+        const kmDays = item.intervalKm ? item.intervalKm / 17 : Infinity;
+        const calDays = item.intervalDays ? item.intervalDays : Infinity;
+        return Math.min(kmDays, calDays);
+      }
+
+      function renderShakenCard() {
+        const shakenDate = appData.shakenDate || '';
+        const subEl = document.getElementById('shakenSubText');
+        const badgeEl = document.getElementById('shakenBadge');
+        const barEl = document.getElementById('shakenBarFill');
+        const btnEl = document.getElementById('openShakenModalBtn');
+
+        if (!shakenDate) {
+          subEl.textContent = '車検証の満了日を登録してください';
+          badgeEl.className = 'maint-badge none tabular';
+          badgeEl.textContent = '未設定';
+          barEl.className = 'maint-bar-fill none';
+          barEl.style.width = '0%';
+          btnEl.textContent = '満了日を設定';
+          return;
+        }
+
+        const remainDays = daysBetween(todayStr(), shakenDate);
+        const totalCycle = 730;
+        const elapsed = clamp(totalCycle - remainDays, 0, totalCycle);
+        const pct = clamp((elapsed / totalCycle) * 100, 4, 100);
+
+        let stateCls = 'ok';
+        let badgeText = `あと ${remainDays.toLocaleString()} 日`;
+        let extraNote = remainDays >= 60 ? `（約${Math.round(remainDays / 30)}か月）` : '';
+
+        if (remainDays < 0) {
+          stateCls = 'danger';
+          badgeText = `${Math.abs(remainDays)}日超過`;
+          extraNote = '・期限切れ';
+        } else if (remainDays === 0) {
+          stateCls = 'danger';
+          badgeText = '本日満了';
+        } else if (remainDays <= 30) {
+          stateCls = 'danger';
+          badgeText = `あと ${remainDays} 日（受検可）`;
+        } else if (remainDays <= 60) {
+          stateCls = 'warn';
+          badgeText = `あと ${remainDays} 日（予約目安）`;
+        }
+
+        subEl.textContent = `満了日：${shakenDate}${extraNote}`;
+        badgeEl.className = `maint-badge ${stateCls} tabular`;
+        badgeEl.textContent = badgeText;
+        barEl.className = `maint-bar-fill ${stateCls}`;
+        barEl.style.width = `${remainDays <= 0 ? 100 : pct}%`;
+        btnEl.textContent = '満了日を変更';
+      }
+
       function renderMaintTab() {
         updateOdoDisplays();
+        renderShakenCard();
+
         const curOdo = Number(appData.currentOdo) || 0;
         const today = todayStr();
 
+        const sortedItems = [...appData.maintItems].sort((a, b) => {
+          const diff = getMaintCycleRank(a) - getMaintCycleRank(b);
+          if (Math.abs(diff) > 0.01) return diff;
+          return (a.intervalDays || Infinity) - (b.intervalDays || Infinity);
+        });
+
         const itemsEl = document.getElementById('maintItemsList');
-        itemsEl.innerHTML = appData.maintItems.map((item) => {
+        itemsEl.innerHTML = sortedItems.map((item) => {
           const hasKm = item.intervalKm !== null && item.lastKm !== null;
           const hasDay = item.intervalDays !== null && Boolean(item.lastDate);
           const unrecorded = !hasKm && !hasDay;
@@ -3148,7 +3412,7 @@
 
       // タイマー操作
       document.getElementById('startPauseBtn').addEventListener('click', () => {
-        if (timer.status === 'running') pauseTimer();
+        if (timer.status === 'running' || timer.status === 'riding') pauseTimer();
         else startTimer();
       });
       document.getElementById('resetBtn').addEventListener('click', resetTimer);
@@ -3159,7 +3423,7 @@
       }
       document.getElementById('wakeLockToggle').addEventListener('change', (e) => {
         wakeLockEnabled = e.target.checked;
-        if (wakeLockEnabled && timer.status === 'running') requestWakeLock();
+        if (wakeLockEnabled && (timer.status === 'running' || timer.status === 'riding')) requestWakeLock();
         else releaseWakeLock();
       });
 
@@ -3304,6 +3568,31 @@
         }
       });
 
+      // 車検満了日モーダル
+      document.getElementById('openShakenModalBtn').addEventListener('click', () => {
+        document.getElementById('shakenDateInput').value = appData.shakenDate || '';
+        openModal('shakenModal');
+      });
+      document.getElementById('shakenForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById('shakenDateInput').value;
+        if (!dateVal) return;
+        appData.shakenDate = dateVal;
+        saveData();
+        markDataChanged();
+        closeModal('shakenModal');
+        renderMaintTab();
+        showToast('車検満了日を保存しました');
+      });
+      document.getElementById('clearShakenBtn').addEventListener('click', () => {
+        appData.shakenDate = '';
+        saveData();
+        markDataChanged();
+        closeModal('shakenModal');
+        renderMaintTab();
+        showToast('車検満了日の設定を解除しました');
+      });
+
       // フリーメモ自動保存
       let memoTimer = null;
       document.getElementById('freeMemoInput').addEventListener('input', (e) => {
@@ -3435,7 +3724,9 @@
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           syncTimerFromTimestamp();
-          if (timer.status === 'running' && wakeLockEnabled) requestWakeLock();
+          if ((timer.status === 'running' || timer.status === 'riding') && wakeLockEnabled) {
+            requestWakeLock();
+          }
           if (
             timer.status === 'idle' &&
             !weather.manualTouched &&
@@ -3459,9 +3750,9 @@
       renderMaintTab();
       initServiceWorker();
 
-      if (timer.status === 'running' && timer.endTime) {
+      if ((timer.status === 'running' && timer.endTime) || (timer.status === 'riding' && timer.rideEndTime)) {
         syncTimerFromTimestamp();
-        if (timer.status === 'running') {
+        if (timer.status === 'running' || timer.status === 'riding') {
           timer.intervalId = setInterval(syncTimerFromTimestamp, 250);
           requestWakeLock();
         }
