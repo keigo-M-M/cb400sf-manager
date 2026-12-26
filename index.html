@@ -7,6 +7,7 @@
 
   <!-- PWA / iOS メタタグ -->
   <link rel="manifest" href="./manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CB400SF管理" />
@@ -1476,7 +1477,7 @@
           </svg>
         </summary>
         <div class="accordion-body">
-          <div id="pushStatusText" class="push-status-msg">通知サーバーを設定すると、画面ロック中でも暖機完了時にプッシュ通知が届きます。</div>
+          <div id="pushStatusText" class="push-status-msg">通知サーバーを設定すると、画面ロック中でも停車・走行暖機の完了時にプッシュ通知が届きます。</div>
 
           <div>
             <label for="pushServerUrl" class="field-label">通知サーバーURL（Cloudflare Workers）</label>
@@ -1851,7 +1852,6 @@
 
       const ACTIVE_STORAGE_KEY = detectStorageKey();
 
-      // 初期データ（完全空・公開ホスティング安全構成）
       function getEmptyData() {
         return {
           version: 1,
@@ -1933,6 +1933,14 @@
       function formatHHMMSS(ts) {
         const d = new Date(ts);
         return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+      }
+
+      function formatJaTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        if (m === 0) return `${s}秒`;
+        if (s === 0) return `${m}分`;
+        return `${m}分${s}秒`;
       }
 
       function daysBetween(aStr, bStr) {
@@ -2202,7 +2210,7 @@
         if (!isPushSupported()) {
           setPushStatusMessage('この画面ではWeb Push通知が未対応です。iPhoneはSafariで「ホーム画面に追加」したアイコンから開いて設定してください。', 'err');
         } else if (isActive) {
-          setPushStatusMessage('プッシュ通知は有効です。タイマー開始時に自動予約され、一時停止・リセット時は自動キャンセルされます。', 'ok');
+          setPushStatusMessage('プッシュ通知は有効です。スタート時に停車＋走行暖機の2通知を自動予約します。', 'ok');
         } else if (Notification.permission === 'denied') {
           setPushStatusMessage('通知が拒否されています。iPhoneの「設定 → 通知 → CB400SF」から通知を許可してください。', 'err');
         } else {
@@ -2803,7 +2811,13 @@
         listEl.innerHTML = '<div style="text-align:center;color:var(--text-sub);padding:16px;">検索中...</div>';
         openModal('cityResultModal');
         try {
-          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=ja&format=json`;
+          const params = new URLSearchParams({
+            name: q,
+            count: '5',
+            language: 'ja',
+            format: 'json'
+          });
+          const url = 'https://geocoding-api.open-meteo.com/v1/search?' + params.toString();
           const res = await fetch(url);
           if (!res.ok) throw new Error();
           const data = await res.json();
@@ -3324,8 +3338,8 @@
         try {
           let cleaned = String(rawStr || '')
             .replace(/^\uFEFF/, '')
-            .replace(/[“”]/g, '"')
-            .replace(/[‘’]/g, "'")
+            .replace(/[\u201C\u201D]/g, '"')
+            .replace(/[\u2018\u2019]/g, "'")
             .trim();
           const start = cleaned.indexOf('{');
           const end = cleaned.lastIndexOf('}');
@@ -3457,7 +3471,6 @@
           requestWakeLock();
         }
       } else {
-        // 起動時の自動GPS＋天気取得
         fetchWeatherByGPS({ isAuto: true });
       }
     })();
