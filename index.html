@@ -1650,8 +1650,8 @@
               <tr><th>タイヤ空気圧（冷間）</th><td>前 225 kPa / 後 250 kPa</td></tr>
               <tr><th>タイヤサイズ</th><td>前 120/60ZR17<br>後 160/60ZR17</td></tr>
               <tr><th>エンジンオイル規定量</th><td>オイルのみ 3.0 L <br>フィルター同時 3.2 L</td></tr>
-              <tr><th>ドレンボルト締付トルク</th><td>30 N·m (3.0 kgf·m) ※ワッシャー M12</td></tr>
-              <tr><th>チェーンたわみ量</th><td>25〜35 mm<br>50mm以上は走行不可）</td></tr>
+              <tr><th>ドレンボルト締付トルク</th><td>30 N·m (3.0 kgf·m) <br>※ワッシャー M12</td></tr>
+              <tr><th>チェーンたわみ量</th><td>25〜35 mm<br>(50mm以上は走行不可）</td></tr>
               <tr><th>アイドリング回転数</th><td>1,300 ± 100 rpm</td></tr>
               <tr><th>スパークプラグ</th><td>NGK CR8EH-9（×4本）</td></tr>
               <tr><th>燃料 / タンク容量</th><td>無鉛レギュラー / 18 L</td></tr>
@@ -2402,13 +2402,13 @@
               notifications: [
                 {
                   fireAt: fireAtMs,
-                  title: 'CB400SF 停車暖機完了',
-                  body: `GO / 発進OK！これから約${rideMin}分は5,000rpm以下で走行暖機してください。`
+                  title: '停車暖機完了',
+                  body: `${rideMin}分はリミット5,000rpm。`
                 },
                 {
                   fireAt: rideFireAtMs,
-                  title: 'CB400SF 走行暖機完了',
-                  body: `走行暖機（約${rideMin}分）が完了しました。通常走行OKです！`
+                  title: '走行暖機完了',
+                  body: `走行暖機${rideMin}分 完了。リミット解除。`
                 }
               ]
             })
