@@ -2454,14 +2454,14 @@
           if (idleFireAtMs) {
             notifications.push({
               fireAt: idleFireAtMs,
-              title: 'IGNITION READY — 発進OK',
+              title: 'IGNITION READY ',
               body: `${rideMin}分間｜回転数リミット：5,000 rpm`
             });
           }
           if (rideFireAtMs) {
             notifications.push({
               fireAt: rideFireAtMs,
-              title: 'ALL GREEN — VTEC READY',
+              title: 'VTEC READY',
               body: `走行暖機 ${rideMin}分間完了｜回転数リミット解除`
             });
           }
