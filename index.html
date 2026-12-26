@@ -3321,8 +3321,27 @@
       });
 
       function applyImportedJson(rawStr) {
+        let parsed;
         try {
-          appData = validateAndNormalizeData(JSON.parse(rawStr));
+          let cleaned = String(rawStr || '')
+            .replace(/^\uFEFF/, '')
+            .replace(/[“”]/g, '"')
+            .replace(/[‘’]/g, "'")
+            .trim();
+          const start = cleaned.indexOf('{');
+          const end = cleaned.lastIndexOf('}');
+          if (start !== -1 && end !== -1 && end > start) {
+            cleaned = cleaned.slice(start, end + 1);
+          }
+          parsed = JSON.parse(cleaned);
+        } catch (err) {
+          console.error('JSON parse error:', err);
+          showToast('JSON解析エラー: ' + (err && err.message ? err.message : '形式不正'));
+          return;
+        }
+
+        try {
+          appData = validateAndNormalizeData(parsed);
           saveData();
           markBackupDone();
           updateOdoDisplays();
@@ -3332,7 +3351,8 @@
           closeModal('dataModal');
           showToast('データを復元しました');
         } catch (err) {
-          showToast('JSONの形式が正しくありません');
+          console.error('Restore apply error:', err);
+          showToast('復元処理エラー: ' + (err && err.message ? err.message : '不明なエラー'));
         }
       }
 
