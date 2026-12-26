@@ -1886,6 +1886,7 @@
       let currentPushSub = null;
       let pushTimerState = 'idle'; // 'idle' | 'scheduling' | 'scheduled' | 'failed'
       let pushScheduledAt = null;
+      let pushRideScheduledAt = null;
 
       const weather = {
         temp: 10,
@@ -2149,6 +2150,7 @@
       function renderPushTimerBanner() {
         const banner = document.getElementById('pushTimerBanner');
         const isPushActive = pushConfig.enabled && Boolean(currentPushSub);
+        const hasPendingRide = Boolean(pushRideScheduledAt && pushRideScheduledAt > Date.now());
 
         if (!isPushActive && pushTimerState !== 'failed') {
           banner.classList.add('hidden');
@@ -2159,23 +2161,27 @@
         if (timer.status === 'running') {
           if (pushTimerState === 'scheduling') {
             banner.className = 'push-timer-banner pending tabular';
-            banner.textContent = '🔔 終了通知を予約中...';
+            banner.textContent = '🔔 停車・走行暖機の通知を予約中...';
           } else if (pushTimerState === 'scheduled' && pushScheduledAt) {
             banner.className = 'push-timer-banner tabular';
-            banner.textContent = `🔔 終了通知を予約済み（${formatHHMMSS(pushScheduledAt)} 予定）`;
+            const rideStr = pushRideScheduledAt ? ` ／ 走行 ${formatHHMMSS(pushRideScheduledAt)}` : '';
+            banner.textContent = `🔔 予約済み：停車 ${formatHHMMSS(pushScheduledAt)}${rideStr}`;
           } else if (pushTimerState === 'failed') {
             banner.className = 'push-timer-banner warn tabular';
             banner.textContent = '⚠ 通知予約に失敗（画面タイマーのみ動作中）';
           } else {
             banner.className = 'push-timer-banner tabular';
-            banner.textContent = '🔔 タイマー終了時にプッシュ通知を送信します';
+            banner.textContent = '🔔 停車・走行暖機の完了時に通知を送信します';
           }
+        } else if (timer.status === 'completed' && hasPendingRide) {
+          banner.className = 'push-timer-banner tabular';
+          banner.textContent = `🏍 走行暖機完了通知を予約中（${formatHHMMSS(pushRideScheduledAt)} 予定）`;
         } else if (timer.status === 'paused') {
           banner.className = 'push-timer-banner pending tabular';
-          banner.textContent = '🔔 一時停止中（再開時に通知を再予約します）';
+          banner.textContent = '🔔 一時停止中（再開時に停車・走行通知を再予約します）';
         } else {
           banner.className = 'push-timer-banner tabular';
-          banner.textContent = '🔔 通知ON：スタートすると終了時に通知が届きます';
+          banner.textContent = '🔔 通知ON：停車完了＋走行暖機完了の2段階で通知します';
         }
       }
 
@@ -2344,18 +2350,19 @@
               url: window.location.href
             })
           });
+          const resData = await res.json().catch(() => ({}));
           if (res.status === 401) {
             setPushStatusMessage('認証エラー：合言葉（APP_SECRET）を確認してください。', 'err');
             return;
           }
           if (!res.ok) {
-            setPushStatusMessage(`テスト送信に失敗しました（HTTP ${res.status}）。`, 'err');
+            setPushStatusMessage(`テスト送信に失敗（HTTP ${res.status}）：${resData.error || 'サーバーエラー'}`, 'err');
             return;
           }
           setPushStatusMessage('テスト通知を送信しました。数秒以内に通知が届くか確認してください。', 'ok');
           showToast('テスト通知を送信しました');
         } catch (e) {
-          setPushStatusMessage('テスト送信に失敗しました。通信環境を確認してください。', 'err');
+          setPushStatusMessage(`テスト送信に失敗しました（${e && e.message ? e.message : '通信エラー'}）。`, 'err');
         } finally {
           btn.disabled = false;
         }
@@ -2369,6 +2376,10 @@
           }
           if (!currentPushSub) return;
 
+          const calc = calculateWarmup();
+          const rideMin = Math.max(1, Number(calc.rideMin) || 5);
+          const rideFireAtMs = fireAtMs + rideMin * 60 * 1000;
+
           pushTimerState = 'scheduling';
           renderPushTimerBanner();
 
@@ -2380,10 +2391,19 @@
             },
             body: JSON.stringify({
               subscription: currentPushSub.toJSON(),
-              fireAt: fireAtMs,
-              title: 'CB400SF 暖機完了',
-              body: 'GO / 発進OK！最初の数分は5,000rpm以下で走行暖機してください。',
-              url: window.location.href
+              url: window.location.href,
+              notifications: [
+                {
+                  fireAt: fireAtMs,
+                  title: 'CB400SF 停車暖機完了',
+                  body: `GO / 発進OK！これから約${rideMin}分は5,000rpm以下で走行暖機してください。`
+                },
+                {
+                  fireAt: rideFireAtMs,
+                  title: 'CB400SF 走行暖機完了',
+                  body: `走行暖機（約${rideMin}分）が完了しました。通常走行OKです！`
+                }
+              ]
             })
           });
 
@@ -2391,20 +2411,27 @@
           if (timer.status === 'running') {
             pushTimerState = 'scheduled';
             pushScheduledAt = fireAtMs;
+            pushRideScheduledAt = rideFireAtMs;
           }
         } catch (e) {
           if (timer.status === 'running') {
             pushTimerState = 'failed';
             pushScheduledAt = null;
+            pushRideScheduledAt = null;
           }
         }
         renderPushTimerBanner();
       }
 
       async function cancelPushForTimer() {
-        const shouldCancel = pushConfig.enabled || pushTimerState === 'scheduled' || pushTimerState === 'scheduling';
+        const shouldCancel =
+          pushConfig.enabled ||
+          pushTimerState === 'scheduled' ||
+          pushTimerState === 'scheduling' ||
+          Boolean(pushRideScheduledAt);
         pushTimerState = 'idle';
         pushScheduledAt = null;
+        pushRideScheduledAt = null;
         renderPushTimerBanner();
 
         if (!shouldCancel || !pushConfig.serverUrl || !pushConfig.appSecret) return;
@@ -2690,12 +2717,18 @@
         alertEl.classList.add('hidden');
         document.getElementById('weatherMeta').textContent = `${label} の天気を取得中...`;
         try {
-          const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}¤t=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure&wind_speed_unit=ms`;
+          const params = new URLSearchParams({
+            latitude: String(lat),
+            longitude: String(lon),
+            current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure',
+            wind_speed_unit: 'ms'
+          });
+          const url = 'https://api.open-meteo.com/v1/forecast?' + params.toString();
           const res = await fetch(url);
-          if (!res.ok) throw new Error();
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           const cur = data.current;
-          if (!cur) throw new Error();
+          if (!cur) throw new Error('気象データが空です');
 
           weather.temp = clamp(Math.round(cur.temperature_2m), -10, 45);
           weather.wind = clamp(Math.round(cur.wind_speed_10m), 0, 25);
@@ -2713,9 +2746,10 @@
           renderWarmupTab(!isAuto);
           if (!isAuto) showToast(`${label}の天気を反映しました`);
         } catch (e) {
+          const reason = e && e.message ? e.message : '通信エラー';
           document.getElementById('weatherMeta').textContent = isAuto ? '手動設定中（天気取得失敗）' : '気象データの取得に失敗';
           if (!isAuto) {
-            alertEl.textContent = '天気を取得できませんでした。通信環境を確認するかスライダーで調整してください。';
+            alertEl.textContent = `天気を取得できませんでした（${reason}）。通信環境を確認するかスライダーで調整してください。`;
             alertEl.classList.remove('hidden');
           }
         }
