@@ -1479,10 +1479,6 @@
         <div class="accordion-body">
           <div id="pushStatusText" class="push-status-msg">通知サーバーを設定すると、画面ロック中でも停車・走行暖機の完了時にプッシュ通知が届きます。</div>
 
-          <div>
-            <label for="pushServerUrl" class="field-label">通知サーバーURL（Cloudflare Workers）</label>
-            <input id="pushServerUrl" type="url" class="input-field" placeholder="https://cb400sf-push-server.〇〇.workers.dev" autocomplete="off" />
-          </div>
 
           <div>
             <label for="pushAppSecret" class="field-label">合言葉（APP_SECRET）</label>
@@ -1829,6 +1825,7 @@
       const BACKUP_META_KEY = 'cb400sf_backup_meta_v1';
       const TIMER_KEY = 'cb400sf_timer_v1';
       const PUSH_CONFIG_KEY = 'cb400sf_push_config_v1';
+      const PUSH_SERVER_URL = 'https://cb400sf-push-server.keigo-m2130.workers.dev';
       const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
       const AUTO_GPS_INTERVAL_MS = 15 * 60 * 1000;
 
@@ -1880,7 +1877,7 @@
 
       let appData = getEmptyData();
       let backupMeta = { lastBackupAt: null, changesSinceBackup: 0 };
-      let pushConfig = { serverUrl: '', appSecret: '', enabled: false };
+      let pushConfig = { serverUrl: PUSH_SERVER_URL, appSecret: '', enabled: false };
 
       let swRegistration = null;
       let currentPushSub = null;
@@ -2051,7 +2048,7 @@
           if (rawPush) {
             const p = JSON.parse(rawPush);
             pushConfig = {
-              serverUrl: normalizeServerUrl(p.serverUrl || ''),
+              serverUrl: PUSH_SERVER_URL,
               appSecret: String(p.appSecret || ''),
               enabled: Boolean(p.enabled)
             };
@@ -2193,9 +2190,7 @@
       }
 
       function renderPushUI() {
-        const urlInput = document.getElementById('pushServerUrl');
         const secInput = document.getElementById('pushAppSecret');
-        if (!urlInput.value && pushConfig.serverUrl) urlInput.value = pushConfig.serverUrl;
         if (!secInput.value && pushConfig.appSecret) secInput.value = pushConfig.appSecret;
 
         const isActive = pushConfig.enabled && Boolean(currentPushSub) && isPushSupported() && Notification.permission === 'granted';
@@ -2214,7 +2209,7 @@
         } else if (Notification.permission === 'denied') {
           setPushStatusMessage('通知が拒否されています。iPhoneの「設定 → 通知 → CB400SF」から通知を許可してください。', 'err');
         } else {
-          setPushStatusMessage('サーバーURLと合言葉（APP_SECRET）を入力して「通知をオンにする」を押してください。');
+          setPushStatusMessage('合言葉（APP_SECRET）を入力して「通知をオンにする」を押してください。');
         }
 
         renderPushTimerBanner();
@@ -2241,7 +2236,7 @@
       }
 
       async function enablePushNotifications() {
-        const serverUrl = normalizeServerUrl(document.getElementById('pushServerUrl').value);
+        const serverUrl = PUSH_SERVER_URL;
         const appSecret = document.getElementById('pushAppSecret').value.trim();
 
         if (!serverUrl || !/^https?:\/\//.test(serverUrl)) {
