@@ -1942,11 +1942,14 @@
         return `${m}分${s}秒`;
       }
 
-      function daysBetween(aStr, bStr) {
-        if (!aStr || !bStr) return 0;
-        const a = new Date(aStr + 'T00:00:00');
-        const b = new Date(bStr + 'T00:00:00');
-        return Math.floor((b - a) / 86400000);
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&' + 'amp;',
+          '<': '&' + 'lt;',
+          '>': '&' + 'gt;',
+          '"': '&' + 'quot;',
+          "'": '&' + '#39;'
+        }[c]));
       }
 
       function esc(str) {
