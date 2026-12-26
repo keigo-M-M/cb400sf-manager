@@ -1952,12 +1952,6 @@
         }[c]));
       }
 
-      function esc(str) {
-        return String(str || '').replace(/[&<>"']/g, (c) => ({
-          '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
-        }[c]));
-      }
-
       function normalizeServerUrl(url) {
         return String(url || '').trim().replace(/\/+$/, '');
       }
